@@ -1,0 +1,303 @@
+﻿ID,Epic,Title,Status,Priority,Size,Milestone,Depends On,Story,Acceptance Criteria,Notes
+LMS-001,"E0 — Foundation, tenancy and onboarding",Tenancy core and row-level isolation,To Do,P0,L,M0,—,"As a platform operator, I want every laboratory's data isolated so that no tenant can see or change another tenant's records.","1. `tenants` and `plans` tables exist; `users.tenant_id` is a nullable FK (null = platform admin).
+2. `BelongsToTenant` + `TenantScope`; `tenant_id` is filled from `TenantContext` on create and is never fillable.
+3. `TenantContext` is resolved from the authenticated user by middleware; tenant models throw when queried without context.
+4. Implicit route model binding is tenant-scoped (cross-tenant ID → 404).
+5. Tests cover list/create/update/delete isolation for at least `Patient`, `Order`, and `Invoice`.
+6. Platform-admin tenant access is explicit and covered by tests.","Single database, shared schema. No subdomains in v1."
+LMS-002,"E0 — Foundation, tenancy and onboarding","Roles, owner flag and permission engine",To Do,P0,M,M0,LMS-001,"As an administrator, I want capability-based permissions so each role sees exactly its work.","1. `UserRole` and `Permission` enums exist; `UserRole::permissions()` implements §4.
+2. `User::hasPermission()` works; policies and `permission:` middleware use it.
+3. `is_owner` adds the administrative and billing-oversight set only; it never grants clinical actions.
+4. The `Owner` role is only valid on the Solo plan.
+5. A Pest dataset asserts the full role × permission matrix.
+6. The frontend navigation consumes the same permission list.",
+LMS-003,"E0 — Foundation, tenancy and onboarding",Plans and entitlement rules,To Do,P0,M,M0,LMS-001,"As a platform operator, I want plans to enforce seats and roles so pricing tiers are real, not cosmetic.","1. `PlanSeeder` seeds Solo (1, Owner), Basic (2, Doctor + Lab), Standard (3, + Receptionist), Professional (4, + Manager) with price and features fields.
+2. `Plan::allowsRole()`, `Tenant::activeUsersCount()`, `Tenant::canAddUser()`, `Tenant::allowedRoles()` exist.
+3. Seat and role checks are enforced in actions, not only the UI.
+4. Tests cover each plan's limits and allowed roles.
+5. Seeders are idempotent.",
+LMS-004,"E0 — Foundation, tenancy and onboarding",Self-service tenant onboarding,To Do,P0,L,M0,"LMS-001, LMS-002, LMS-003, LMS-014","As a laboratory owner, I want to create my laboratory account and choose a plan so I can start working immediately.","1. `/register` collects laboratory name, owner name, email, password, plan, and role (Owner fixed on Solo; otherwise limited to the plan's roles).
+2. One transaction creates the tenant, the owner user (`is_owner = true`, active), assigns the plan, and seeds categories + starter catalog.
+3. Fortify email verification is retained; success redirects to the dashboard with an onboarding checklist.
+4. Failures roll back completely; duplicate email and slug collisions show clear errors.
+5. Tests: one per plan, invalid role for plan, rollback on failure, seat/role persisted correctly.",
+LMS-005,"E0 — Foundation, tenancy and onboarding",Role-aware application shell and shared props,To Do,P0,M,M0,"LMS-001, LMS-002, LMS-003","As a user, I want a navigation and dashboard that match my role and plan.","1. Shared Inertia props: tenant (name, logo, status), plan (name, seats, roles), auth user (role, label, owner flag, permissions), flash, deferred counters.
+2. One navigation config filtered by permission and plan; Solo (Owner), Doctor, Receptionist, Lab, and Manager see different items.
+3. Laboratory name and plan badge are visible; the user menu links to profile, security, and plan.
+4. TypeScript shared types updated; no N+1 (`loadMissing`).
+5. Tests assert shared props and nav items per role.",
+LMS-006,"E0 — Foundation, tenancy and onboarding",Document numbering service,To Do,P0,M,M0,LMS-001,"As staff, I want human-readable document numbers so records are easy to reference.","1. `tenant_sequences` + `DocumentNumberGenerator` produce `PAT-000001`, `ORD-000001`, `INV-000001`, `SMP-000001`.
+2. Generation uses a row lock inside a transaction and unique indexes per tenant.
+3. Two tenants can both have `ORD-000001`; no duplicate within a tenant.
+4. Tests cover sequence, uniqueness, isolation, and rollback behavior.",
+LMS-007,"E0 — Foundation, tenancy and onboarding",AFN money handling,To Do,P0,S,M0,—,"As a cashier, I want amounts in AFN that always add up correctly.","1. Amounts are integer minor units; a `Money` helper formats `AFN 1,250` (no decimals when whole).
+2. Percentage discounts use integer math with half-up rounding.
+3. No float arithmetic in billing; input validation rules for money fields.
+4. Unit tests for formatting, rounding, and edge amounts.",
+LMS-008,"E0 — Foundation, tenancy and onboarding",Audit log foundation,To Do,P0,S,M0,LMS-001,"As a manager, I want an append-only trail of sensitive actions so the laboratory can be audited.","1. `audit_logs` stores tenant, user, event, subject, description, properties JSON, IP, and timestamp.
+2. `AuditLogger` service is used by later actions; records are tenant-scoped and append-only (no update/delete routes).
+3. Tests assert the correct subject, tenant, and user are recorded, and isolation holds.",
+LMS-009,"E0 — Foundation, tenancy and onboarding",Demo factories and seeders,To Do,P0,M,M0,"LMS-001 – LMS-008, LMS-012, LMS-013","As a developer, I want realistic demo data so I can test every role and state quickly.","1. Factories for tenant, plan, patient, category, test, component, range, order, item, sample, result, invoice, payment, audit log.
+2. `PlanSeeder` and `StarterCatalogSeeder` are idempotent; `DemoSeeder` runs in local only.
+3. Four demo tenants (one per plan) with users, patients, and orders in pending, in progress, awaiting review, and completed states.
+4. `migrate:fresh --seed` passes; demo credentials are printed to the console.
+5. A smoke test runs the seeders.",
+LMS-061,"E0 — Foundation, tenancy and onboarding",CI pipeline,To Do,P0,S,M0,—,"As a developer, I want every push checked automatically so that broken code never reaches the main branch.","1. CI runs Pint, Larastan, `npm run types:check`, Pest, and `npm run build` on every push and pull request.
+2. Tests run on SQLite and on the production database engine (MySQL 8 or Postgres).
+3. A failing check blocks merging to the main branch.
+4. The pipeline is green on the M0 codebase and its run time is recorded as a baseline.","Required before LMS-053, whose matrix must block merges, and LMS-074. Hosting the repository decides the CI provider."
+LMS-062,"E0 — Foundation, tenancy and onboarding",Translatable interface strings,To Do,P1,S,M0,LMS-005,"As a product owner, I want every interface string kept in translation files from the start so that adding Dari and Pashto later does not mean rewriting pages.","1. Backend messages (validation, flash, domain exceptions, enum labels) use `__()` with English files under `lang/en`.
+2. Frontend pages use one translation helper fed by shared props; new pages contain no hardcoded user-facing text.
+3. Dates, numbers, and AFN amounts are formatted through shared helpers, not inline.
+4. A test asserts that every enum `label()` has an English translation key.",Delivers the §11 localization requirement. LMS-059 then only adds translation files and RTL layout. The frontend helper is app code; no i18n package without approval.
+LMS-010,E1 — Laboratory profile and test catalog,Laboratory profile and report branding,To Do,P0,M,M0,"LMS-001, LMS-002","As an owner, I want my laboratory's identity on reports.","1. Settings page for name, phone, address, email, logo, report footer, pathologist name/title, signature image.
+2. Logo/signature upload to the public disk with image and size validation; old files removed on replace.
+3. Report templates read these values.
+4. Only `lab.settings.manage` roles can edit; tests cover authorization and validation.",
+LMS-011,E1 — Laboratory profile and test catalog,Test categories,To Do,P0,S,M0,"LMS-001, LMS-002","As a catalog manager, I want categories so the order screen is easy to browse.","1. CRUD with name, sort order, active flag; unique name per tenant.
+2. Deleting a category that has tests is blocked with a clear message.
+3. Tests cover CRUD, uniqueness, and tenant scope.",
+LMS-012,E1 — Laboratory profile and test catalog,Test catalog CRUD,To Do,P0,M,M0,"LMS-001, LMS-002, LMS-011","As a catalog manager, I want to maintain tests and prices.","1. Fields: code, name, category, sample type, method, price, turnaround hours, active, sort order.
+2. Code is uppercase and unique per tenant; price ≥ 0; turnaround optional.
+3. List with search, category/status filters, and pagination; create, edit, deactivate.
+4. Inactive tests are hidden from new orders but remain on historical orders.
+5. Price changes write an audit entry with old and new values.
+6. Tests cover validation, uniqueness, filtering, and audit.",
+LMS-013,E1 — Laboratory profile and test catalog,Test components and reference ranges,To Do,P0,L,M0,LMS-012,"As a lab manager, I want each test to define its analytes, units, and normal ranges.","1. Components: name, unit (required for numeric), input type (numeric/text/select), options, normal value for text/select, required flag, sort order.
+2. Ranges: gender (any/male/female), age min/max months, low/high, critical low/high, text range.
+3. Resolution prefers gender+age > gender > age > any; the UI supports adding/removing rows.
+4. Validation: low < high; duplicate identical ranges rejected; numeric components require at least one range.
+5. Unit tests cover range resolution for all combinations.",
+LMS-014,E1 — Laboratory profile and test catalog,Starter catalog template,To Do,P0,M,M0,"LMS-012, LMS-013","As a new laboratory, I want a starter test menu so I am not starting from zero.","1. Idempotent starter catalog of at least 15 common tests (CBC, ESR, FBS, RBS, HbA1c, lipid profile, LFT, RFT, urinalysis, CRP, and similar) with components and ranges.
+2. Applied automatically at onboarding and via an owner/manager action when the catalog is empty.
+3. Re-running adds only missing codes; no duplicates.
+4. Tests cover idempotency and a non-empty result.",
+LMS-063,E1 — Laboratory profile and test catalog,Reference range consistency checks,To Do,P0,S,M0,LMS-013,"As a lab manager, I want conflicting reference ranges rejected so that each result resolves to exactly one range.","1. When set, bounds must satisfy `critical_low < low < high < critical_high`.
+2. `age_min_months ≤ age_max_months`; open-ended age bands are allowed.
+3. Two ranges of a component with the same gender value may not have overlapping age bands (`any` stays the fallback, per LMS-013 resolution order).
+4. Errors name the conflicting row; the starter catalog (LMS-014) passes every check.
+5. Unit tests cover each rule and assert the resolver never matches two ranges at the same specificity.","Closes gaps in LMS-013, which only checks low < high and identical duplicates. LMS-034 relies on the critical bounds ordering."
+LMS-015,E2 — Patients,Patient registration,To Do,P0,M,M1,"LMS-001, LMS-006","As a doctor or receptionist, I want to register a patient quickly.","1. Form: full name, phone, gender, age (0–120), optional date of birth, address, notes.
+2. Patient code generated automatically; `created_by` recorded.
+3. Validation and phone normalization; success redirects to the patient profile with a flash message.
+4. Requires `patients.create`; tests cover validation, code generation, and authorization.",
+LMS-016,E2 — Patients,Patient directory and search,To Do,P0,M,M1,LMS-001,"As staff, I want to find a patient by name, phone, or code.","1. Paginated table (20/page): code, name, age/gender, phone, last visit.
+2. Search by name, phone, or code; filter by gender; newest first.
+3. Tenant scoped; last visit resolved without N+1 queries.
+4. Tests cover search, filters, pagination, and isolation.",
+LMS-017,E2 — Patients,Patient profile and history,To Do,P0,M,M1,"LMS-015, LMS-019","As a doctor, I want a patient's history in one place.","1. Profile shows demographics, an edit action, and an order history table (number, date, status, total, balance).
+2. Links to approved reports and a ""New order"" quick action when permitted.
+3. Edit respects `patients.update`; tenant scope enforced.
+4. Tests cover rendering, editing, and authorization.",
+LMS-018,E2 — Patients,Duplicate patient warning,To Do,P1,S,M4,LMS-015,"As a receptionist, I want to avoid creating the same patient twice.","1. On create, matching phone numbers show up to five existing patients with links.
+2. The user can open an existing patient or continue creating a new one.
+3. No hard block; tests cover the warning and the continue path.",
+LMS-064,E2 — Patients,Patient age for reference ranges,To Do,P0,S,M1,"LMS-013, LMS-015, LMS-019","As a lab technician, I want the reference range chosen from the patient's age on the order date so that infants and children get the correct normal values.","1. Patients under one year need a date of birth or an age in months (`patients.age_months`); date of birth, when given, takes precedence.
+2. Order creation snapshots the patient's age in months and gender on the order (`orders.patient_age_months`, `orders.patient_gender`).
+3. `ReferenceRangeResolver` uses the snapshot, so editing the patient later never changes ranges on existing orders.
+4. Reports show the age on the order date.
+5. Unit tests cover date of birth vs entered age, infants, a birthday between order and result entry, and patients over 120 months.",Decision 9 keeps age in years required; this story adds the infant case that month-based ranges need.
+LMS-065,E2 — Patients,Merge duplicate patients,To Do,P1,M,M4,"LMS-017, LMS-018","As a manager, I want to merge two records of the same patient so that their history is in one place.","1. Requires a new `patients.merge` permission (Owner, Manager, owner flag); the user picks the record to keep after comparing both side by side.
+2. Orders, invoices, and reports of the merged record move to the kept record in one transaction.
+3. The merged record is never deleted (R20): it is marked merged, hidden from search, and its URL and code lead to the kept patient.
+4. An audit entry records both patient codes and the moved order numbers.
+5. Tests cover the move, the redirect, authorization, and tenant isolation.",Adds `patients.merged_into_id`. Add `patients.merge` to the §4 permission matrix. LMS-018 only warns; this story fixes duplicates that got through.
+LMS-019,E3 — Orders and billing,Create laboratory order,To Do,P0,L,M1,"LMS-006, LMS-007, LMS-012, LMS-015","As a doctor, I want to order tests for a patient so the lab can start working.","1. Screen contains a patient picker, requesting doctor (tenant doctors, default current user), priority, clinical notes, and a test picker (search, category, active tests, price).
+2. Submitting creates the order (`pending`), items with test name/code/price snapshots, and an unpaid invoice in one transaction.
+3. At least one test is required; inactive tests are rejected server-side.
+4. Requires `orders.create`; success redirects to the order detail page.
+5. Tests cover totals, snapshots, permissions, and validation.",
+LMS-020,E3 — Orders and billing,Order detail and timeline,To Do,P0,L,M1,LMS-019,"As staff, I want one page that shows the full state of an order.","1. Header: order number, patient, doctor, priority, status, created date.
+2. Sections: items with per-item status, invoice summary, samples, results summary, timeline.
+3. Actions are filtered by permission and current state (collect, receive, enter, review, pay, print).
+4. Tenant scope enforced; tests render the page for each role.",
+LMS-021,E3 — Orders and billing,Order list and filters,To Do,P0,M,M1,LMS-019,"As staff, I want to find orders by status, date, doctor, or patient.","1. Filters: status, date range (default today), doctor, priority; search by order number or patient.
+2. Pagination with status counts; efficient queries with indexes.
+3. Tenant scoped; tests cover filters, counts, and isolation.",
+LMS-022,E3 — Orders and billing,Edit order before collection,To Do,P1,M,M4,"LMS-019, LMS-024","As a doctor, I want to add or remove tests before the sample is collected.","1. Editable only while no sample is collected and no payment is recorded.
+2. Add/remove tests recalculates the invoice subtotal, total, and balance.
+3. Changes are audited with old and new items.
+4. Tests cover allowed and blocked edits.",
+LMS-023,E3 — Orders and billing,Cancel order,To Do,P0,M,M1,"LMS-019, LMS-024","As a doctor, I want to cancel an order that will not be processed.","1. Reason required; allowed only when no payment exists and no result is approved.
+2. Items and samples are marked cancelled; an unpaid invoice is voided.
+3. Audit entry written; tests cover allowed and blocked cases.",
+LMS-024,E3 — Orders and billing,Invoice and totals,To Do,P0,M,M1,"LMS-006, LMS-007, LMS-019","As a receptionist, I want a clear invoice with totals and balance.","1. Invoice page shows lines, subtotal, discount, total, paid, balance, status badge, and payments.
+2. Status transitions `unpaid → partial → paid` are computed transactionally with consistent rounding.
+3. Print-friendly view; tenant scoped.
+4. Tests cover totals, status transitions, and rounding.",
+LMS-025,E3 — Orders and billing,Apply discount,To Do,P0,S,M1,LMS-024,"As a receptionist, I want to apply an approved discount.","1. Fixed amount or percentage; reason required; cannot exceed the subtotal.
+2. Blocked when the invoice is void or any payment exists.
+3. Requires `invoices.discount`; audit records old and new totals.
+4. Tests cover both types, limits, and blocked states.",
+LMS-026,E3 — Orders and billing,Record payments,To Do,P0,M,M1,LMS-024,"As a receptionist, I want to record full or partial payments.","1. Amount > 0 and ≤ balance; method (cash/bank/other), paid date, reference, note.
+2. Invoice row is locked; paid, balance, and status are recalculated in one transaction.
+3. Overpayment rejected; audit entry written; payment history lists user and time.
+4. Tests cover partial, full, overpayment, and concurrent payments.",
+LMS-027,E3 — Orders and billing,Void invoice,To Do,P1,S,M4,LMS-024,"As a manager, I want to void an invoice created in error.","1. Requires `invoices.void`; reason required; allowed only when no payments exist.
+2. Invoice becomes `void`; the order remains; audit entry written.
+3. Tests cover allowed and blocked cases.",
+LMS-028,E3 — Orders and billing,Payment receipt print,To Do,P1,S,M4,LMS-026,"As a receptionist, I want to hand the patient a payment receipt.","1. Printable receipt with lab header, patient, invoice number, payment amount/method/date, and remaining balance.
+2. Print CSS only; no PDF dependency.
+3. Tests cover rendering and permissions.",
+LMS-066,E3 — Orders and billing,External referring doctor,To Do,P1,S,M2,LMS-019,"As a doctor, I want to record the outside doctor who referred a patient so that the report and statistics show where work comes from.","1. Orders have an optional referrer: name (required when any referrer field is filled), phone, and clinic.
+2. The name field suggests referrers already used in this tenant; there is no separate referrer directory in v1.
+3. The report prints ""Referred by"" when a referrer is set.
+4. The referrer is stored on the order so LMS-051 can group test volume by referrer.
+5. Tests cover saving, suggestions scoped to the tenant, and report output.",Implements the P1 option of open decision 10. The internal requesting doctor stays required.
+LMS-067,E3 — Orders and billing,Reverse a payment,To Do,P1,M,M2,"LMS-008, LMS-026","As a manager, I want to reverse a payment recorded by mistake so that the invoice balance and cash totals are correct again.","1. Requires a new `payments.reverse` permission (Owner, Manager, owner flag) and a reason.
+2. The reversal is a new record linked to the original payment; the original is never edited or deleted (R20).
+3. Paid, balance, and status are recalculated under a row lock in one transaction; a payment can be reversed only once.
+4. Payment history and receipts show reversed payments; financial reports (LMS-050) subtract them on the reversal date.
+5. Audit entry written; tests cover reversing the only payment, one of several, a second reversal attempt, and authorization.","Implements the reversal flow R6 refers to. Once every payment is reversed, the invoice can again take discounts or be voided. Add `payments.reverse` to the §4 permission matrix."
+LMS-068,E3 — Orders and billing,Refund and cancel a paid order,To Do,P1,M,M3,"LMS-023, LMS-067","As a manager, I want to cancel a paid order and record the refund so that the patient gets their money back and the books stay correct.","1. A paid or partially paid order can be cancelled while no result is approved; the refund amount equals the amount paid.
+2. The refund records amount, method, date, and reason; the invoice moves to a new `refunded` status.
+3. Items and samples are cancelled as in LMS-023, in the same transaction.
+4. Financial reports show refunds separately from discounts and reversals.
+5. Requires `payments.reverse`; audit entry written; tests cover paid and partially paid orders and blocked cases.",Changes R16 and adds `refunded` to the invoice state machine (§5.2). Refunding single tests stays out of scope.
+LMS-029,E4 — Samples,Sample collection worklist,To Do,P0,M,M1,LMS-019,"As a phlebotomist or lab user, I want to see what needs collecting.","1. Pending samples and items grouped by order, with patient, sample types, tests, priority, and date.
+2. Date filter and counts by sample type; actions only for `samples.collect`.
+3. Efficient queries; tests cover scoping and permissions.",
+LMS-030,E4 — Samples,Collect sample with barcode,To Do,P0,L,M1,"LMS-006, LMS-029","As a phlebotomist, I want to collect a sample and print its label.","1. Collection marks the sample `collected`, its items `collected`, and records user/time; audit entry written.
+2. Samples are created per sample type at order creation (status `pending`); collection assigns no new code but prints the existing `SMP-000001`.
+3. Label view includes Code128 SVG barcode, lab name, patient name/code, sample code, type, date, and test count; print CSS works.
+4. Sample code is unique per tenant; tests cover statuses, barcode SVG, and label rendering.",
+LMS-031,E4 — Samples,Sample reception and rejection,To Do,P0,M,M1,LMS-030,"As a lab user, I want to receive or reject a specimen.","1. Receive: sample `collected → received`, items `processing`, user/time recorded.
+2. Reject: reason required; sample `rejected`; items return to `pending` with no sample; draft results deleted; audit written.
+3. Cannot receive an uncollected sample; recollection creates a new sample record.
+4. Tests cover both flows and guard cases.",
+LMS-032,E5 — Laboratory processing and result entry,Laboratory worklist,To Do,P0,M,M1,LMS-031,"As a lab technician, I want a worklist of tests waiting for results.","1. Lists items in `processing` and `rejected` with sample code, patient, test, priority, status, and received time.
+2. Search by sample code or patient; filter by status and date.
+3. Requires `results.enter`; tenant scoped; tests cover scoping and filters.",
+LMS-033,E5 — Laboratory processing and result entry,Dynamic result entry,To Do,P0,L,M1,"LMS-013, LMS-032","As a lab technician, I want a form generated from the test definition.","1. Inputs follow the component type (numeric, text, select); unit and resolved range are displayed.
+2. Save draft keeps the item in `processing`; submit moves it to `result_entered` and validates required components.
+3. Numeric validation and value length limits; values upsert per component; submit is audited.
+4. Draft persists across reloads; unauthorized roles receive 403.
+5. Tests cover each input type, draft/submit, validation, and authorization.",
+LMS-034,E5 — Laboratory processing and result entry,Abnormal flags and critical values,To Do,P0,M,M1,"LMS-013, LMS-033","As a clinician, I want abnormal and critical values highlighted.","1. Numeric flag rules: `critical_low < low ≤ normal ≤ high < critical_high`.
+2. Text/select flags compare against the component's normal value.
+3. Flags are stored on the result and color-coded in the UI and report.
+4. Table-driven unit tests cover every boundary and both qualitative types.",
+LMS-035,"E6 — Review, approval and amendments",Review queue,To Do,P0,M,M1,LMS-033,"As a doctor, I want to see results waiting for review.","1. Lists items in `result_entered` with patient, test, entered by, and entered time.
+2. Filters by date, test, and doctor; nav badge shows the pending count.
+3. Only approvers can access; tenant scoped; tests cover access and counts.",
+LMS-036,"E6 — Review, approval and amendments",Approve or reject results,To Do,P0,L,M1,LMS-035,"As a doctor, I want to approve or reject results with full context.","1. Review screen shows values, ranges, flags, patient, and who entered the result.
+2. Approve sets `approved`, reviewer, and time; reject requires a reason and sets `rejected`.
+3. Order completes when every non-cancelled item is approved; audit entries written.
+4. Self-approval is blocked on multi-user tenants (Solo exempt) with a clear error.
+5. Rejected items appear in the lab worklist with the reason and can be resubmitted.
+6. Tests cover both paths, completion, separation of duties, and guards.",
+LMS-037,"E6 — Review, approval and amendments",Amend approved results,To Do,P1,M,M2,LMS-036,"As a doctor, I want to correct an approved result without losing history.","1. Only approved items; requires `results.amend` and a reason.
+2. Values update, amendment user/time/reason recorded, and an audit entry captures old and new values.
+3. The report shows ""Amended on {date}""; the item remains approved.
+4. Tests cover permissions, reason validation, and report marking.",
+LMS-038,E7 — Final report and PDF,Report preview and print layout,To Do,P0,L,M1,"LMS-010, LMS-036","As a doctor, I want to preview the final report before printing.","1. Available only for completed orders; incomplete orders return a clear error.
+2. Shows only approved results, grouped by test, with unit, range, flag, method, sample type, approver, date, lab header, and footer.
+3. Print CSS targets A4 with sensible page breaks.
+4. Requires `reports.view`; tests cover access, incomplete orders, and content.",
+LMS-039,E7 — Final report and PDF,Server-side PDF generation,To Do,P0,L,M1,LMS-038,"As a receptionist, I want to download or print a real PDF report.","1. DomPDF renders the report to A4 with logo, Unicode text, and page breaks; filename `report-{order_number}.pdf`.
+2. Inline view and download responses; tests assert a PDF response and non-empty output.
+3. Dependency `barryvdh/laravel-dompdf` approved before implementation.",
+LMS-040,E7 — Final report and PDF,Report archive and print audit,To Do,P1,M,M4,LMS-039,"As a manager, I want a stored copy of every issued report.","1. On completion, the PDF is generated and stored privately under `reports/{tenant_id}/`.
+2. The archived copy is served only through an authorized route; regeneration is available to owner/manager.
+3. Print and download actions are audited.
+4. Tests cover storage path, access control, and audit entries.",
+LMS-069,E7 — Final report and PDF,PDF rendering check for Dari and Pashto text,To Do,P0,S,M1,—,"As a developer, I want proof that the PDF engine renders Dari and Pashto text correctly so that patient names print correctly and the engine choice is not redone later.","1. A sample report with Dari and Pashto patient names, laboratory address, and footer is rendered with DomPDF and the chosen font.
+2. Letters join correctly and text reads right to left; a native reader confirms it and the PDF is kept as a reference.
+3. If DomPDF fails, an alternative (for example mPDF or a headless-browser renderer) is documented with trade-offs and sent for dependency approval.
+4. The decision is recorded in §7.5 and §12 before LMS-039 starts.","Patient names are often typed in Dari script even with an English UI, so this matters in v1, not only for LMS-059."
+LMS-070,E7 — Final report and PDF,Report versions after amendment,To Do,P1,S,M4,"LMS-037, LMS-040","As a manager, I want every issued version of a report kept so that I can show what the patient received before a correction.","1. Amending a result on a completed order archives a new PDF version; earlier versions are kept.
+2. The newest version is the default download; earlier versions are listed with date and amendment reason.
+3. Every version is served only through the authorized archive route.
+4. Tests cover version creation, ordering, and access control.","Without this, the LMS-040 archive keeps a copy that no longer matches the amended results."
+LMS-071,E7 — Final report and PDF,Interim report,To Do,P2,M,M4,"LMS-038, LMS-039","As a doctor, I want to release finished results while slower tests are still running so that the patient does not wait for the whole order.","1. A tenant setting (off by default) allows interim reports for in-progress orders.
+2. An interim report contains approved results only and is marked ""Interim report — N tests pending"".
+3. The final report replaces it when the order completes; both are archived when LMS-040 is in place.
+4. Printing an interim report is audited; tests cover the setting, content, and marking.",Relaxes R12 only when the setting is on.
+LMS-041,"E8 — Team, plans and platform administration",Team directory,To Do,P0,S,M2,"LMS-002, LMS-003","As an owner, I want to see everyone in my laboratory.","1. Active and inactive users with name, email, role, status, and last login.
+2. Requires `users.manage`; tenant scoped.
+3. Tests cover access and isolation.",
+LMS-042,"E8 — Team, plans and platform administration",Add user with plan enforcement,To Do,P0,M,M2,"LMS-003, LMS-041","As an owner, I want to add staff up to my plan's seat limit.","1. Form: name, email, role, initial password; role options limited to plan roles.
+2. Seat limit checked against active users; email is globally unique (login identity).
+3. Clear errors for seat limit and disallowed role; audit entry written.
+4. Tests cover each plan, the limit, and invalid roles.",
+LMS-043,"E8 — Team, plans and platform administration",Role change and deactivation,To Do,P0,M,M2,LMS-042,"As an owner, I want to change a role or deactivate a user safely.","1. Role changes are validated against the plan's allowed roles.
+2. Deactivate/reactivate; cannot deactivate yourself or the last active owner.
+3. Deactivated users are blocked by middleware and their sessions are invalidated.
+4. Audit entries written; tests cover each rule.",
+LMS-044,"E8 — Team, plans and platform administration",Password reset and first login,To Do,P1,S,M4,LMS-041,"As an owner, I want to help a user who forgot their password.","1. Owner/manager can send a Fortify password reset link.
+2. Users can change their password in account settings.
+3. Tests cover authorization and the reset flow.",
+LMS-045,"E8 — Team, plans and platform administration",Plan and usage page,To Do,P0,M,M2,LMS-003,"As an owner, I want to see my plan, usage, and what each plan offers.","1. Shows current plan, price, seats used/allowed, allowed roles, status, and expiry.
+2. Plan comparison table; owner/manager access only.
+3. Owner sees guidance for requesting a change; no self-service billing in v1.
+4. Tests cover access and computed usage.",
+LMS-046,"E8 — Team, plans and platform administration",Plan change rules,To Do,P0,M,M3,"LMS-003, LMS-045","As a platform operator, I want to change a tenant's plan without breaking entitlements.","1. Platform admin applies plan changes; upgrade is immediate.
+2. Downgrade is blocked while active users exceed the target seats or roles are not allowed; the error lists the required actions.
+3. Change is audited with from/to plan and actor.
+4. A config flag (`lab.self_service_plan_changes`, default false) leaves room for future self-service.
+5. Tests cover each transition and blocked downgrades.",
+LMS-047,"E8 — Team, plans and platform administration",Subscription status enforcement,To Do,P1,M,M4,LMS-046,"As a platform operator, I want to suspend a tenant that has not paid.","1. Tenant status `active` / `suspended`; suspended tenants are blocked by middleware.
+2. Owner sees the reason and support contact; other users see a neutral message.
+3. Platform admin can suspend and reactivate; audit entry written.
+4. Tests cover both states.",
+LMS-048,"E8 — Team, plans and platform administration",Platform administration area,To Do,P1,L,M3,"LMS-003, LMS-046","As a platform operator, I want to manage tenants and plans.","1. `/admin` is available only to `is_platform_admin` users.
+2. Tenants list with search, plan, seat usage, status, and created date; tenant detail view.
+3. Actions: change plan, suspend/reactivate, extend expiry.
+4. Plans CRUD for name, price, seats, allowed roles, features, active flag.
+5. Every action is audited; non-admin users receive 403.
+6. Tests cover authorization, actions, and audit entries.",
+LMS-072,"E8 — Team, plans and platform administration",Invitation and first-login password change,To Do,P1,S,M2,LMS-042,"As an owner, I want new staff to set their own password so that I never know or share their credentials.","1. Adding a user can send an invitation email with a time-limited link to set a password; the initial-password option remains for laboratories without email.
+2. A user created with an initial password must change it at first login before reaching any other page.
+3. Invitations can be resent or revoked; expired links show a clear message.
+4. Tests cover the invitation link, expiry, the forced change, and that no password is shown to the owner after creation.","Covers the ""first login"" part of the LMS-044 title, which its acceptance criteria do not."
+LMS-049,E9 — Dashboards and analytics,Role dashboards,To Do,P0,L,M1,"LMS-005, LMS-019, LMS-026, LMS-031, LMS-036","As a user, I want a dashboard tailored to my role.","1. Doctor: today's orders, awaiting review, completed today, quick actions.
+2. Receptionist: unpaid invoices, payments today, patients registered today.
+3. Lab: pending collection, in the lab, awaiting review, rejected.
+4. Manager/Owner: period selector with orders, collected revenue, outstanding balance, average turnaround, and top tests.
+5. Counters are deferred with skeletons; queries are scoped and efficient.
+6. Tests cover each role's counts.",
+LMS-050,E9 — Dashboards and analytics,Financial reports,To Do,P0,L,M3,"LMS-024, LMS-026","As a manager, I want to see revenue and outstanding balances.","1. Date range with summary cards: collected, outstanding, discounts, invoice count.
+2. Payments by method and daily revenue tables; AFN totals.
+3. Requires `finance.view` (Manager or owner flag).
+4. Tests reconcile report totals against invoice/payment fixtures.",
+LMS-051,E9 — Dashboards and analytics,Operational and performance reports,To Do,P0,L,M3,"LMS-030, LMS-036","As a manager, I want to know how the laboratory is performing.","1. Test volume by test, category, and doctor; turnaround time (collected → approved) average and median.
+2. Sample rejection rate and workload per lab user; date range filter.
+3. Requires `operations.view`; tests cover filters and computed metrics.",
+LMS-052,E9 — Dashboards and analytics,CSV exports,To Do,P2,S,M4,"LMS-050, LMS-051","As a manager, I want to export reports for offline analysis.","1. Export the filtered financial and operational tables as UTF-8 CSV.
+2. Exports respect the same permissions and date filters.
+3. Tests cover headers, rows, and authorization.",
+LMS-053,"E10 — Hardening, quality and operations",Authorization and isolation test matrix,To Do,P0,L,M2,all tenant routes,"As a team, we want proof that every route is protected.","1. Pest datasets cover every tenant route × role with expected 200/403/404.
+2. Cross-tenant access tests exist for every resource (patient, order, sample, result, invoice, payment, report, user).
+3. The suite runs in CI; failures block merges.",
+LMS-054,"E10 — Hardening, quality and operations",Workflow guard tests,To Do,P0,M,M2,LMS-036,"As a developer, I want invalid transitions to fail loudly.","1. Domain exceptions for invalid transitions; the UI shows friendly messages.
+2. Tests: approve unsubmitted result, collect twice, receive uncollected sample, pay a void invoice, report an incomplete order, edit an invoice with payments.
+3. No silent state corruption.",
+LMS-055,"E10 — Hardening, quality and operations",Audit log viewer,To Do,P1,M,M3,LMS-008,"As a manager, I want to inspect the audit trail.","1. Filters by user, event, and date; paginated table; read-only.
+2. Requires `audit.view`; tenant scoped.
+3. Tests cover filtering, access, and immutability.",
+LMS-056,"E10 — Hardening, quality and operations",Performance and indexes,To Do,P1,M,M3,"LMS-021, LMS-032, LMS-049","As a user, I want lists and dashboards to stay fast as data grows.","1. Indexes on tenant keys, foreign keys, statuses, and search columns.
+2. Lists paginated; eager loading everywhere; query-count tests for key pages.
+3. Index list documented in the migration or a short internal note.
+4. No page issues more than a small, documented number of queries.",
+LMS-057,"E10 — Hardening, quality and operations","UX polish, empty states and accessibility",To Do,P1,M,M4,LMS-005,"As a user, I want a clear, forgiving interface.","1. Empty states for every list; skeletons for deferred data; friendly error pages.
+2. Toasts for success/failure; inline validation with accessible labels and focus states.
+3. Tables usable on tablet width; keyboard navigation for forms and dialogs.
+4. Manual checklist signed off; no regressions in the test suite.",
+LMS-058,"E10 — Hardening, quality and operations","Deployment, backups and runbook",To Do,P1,M,M4,"LMS-039, LMS-053","As an operator, I want a reliable staging and production deployment.","1. Deploy to Laravel Cloud (staging first) with env vars, `storage:link`, queue worker, and health check.
+2. Database and storage backups scheduled; restore procedure verified once.
+3. CI runs lint, types, tests, and build; rollback steps documented.
+4. Smoke test: register, order, collect, result, approve, PDF on the deployed environment.",
+LMS-059,"E10 — Hardening, quality and operations",Localization and RTL readiness,To Do,P2,L,M4,LMS-057,"As an Afghan laboratory, I want the interface in Dari or Pashto.","1. i18n scaffolding for UI strings; Dari and Pashto translation files (phased).
+2. RTL layout support; number and date formatting; optional Jalali date display.
+3. Tests cover locale switching and key screens in RTL.",
+LMS-060,"E10 — Hardening, quality and operations",Critical result alerts,To Do,P2,M,M4,"LMS-034, LMS-049","As a doctor, I want to be alerted to critical results immediately.","1. Critical flags raise an alert on the doctor dashboard and optionally by email.
+2. Acknowledge action records user/time and clears the alert.
+3. Audit entries written; tests cover flag detection, alert, and acknowledgment.",
+LMS-073,"E10 — Hardening, quality and operations",Two-factor authentication for privileged accounts,To Do,P1,S,M3,LMS-048,"As a platform operator, I want two-factor authentication required for accounts with wide access so that one stolen password cannot expose many laboratories.","1. Platform admins must enable Fortify 2FA before reaching `/admin`.
+2. A tenant setting lets the owner require 2FA for owner and manager accounts.
+3. A platform admin can reset a user's 2FA after identity checks; the reset is audited.
+4. Tests cover enforcement redirects and the reset audit entry.",Fortify 2FA is already installed (§7.2); this story makes it mandatory where the risk is highest.
+LMS-074,"E10 — Hardening, quality and operations",End-to-end workflow test,To Do,P0,S,M1,"LMS-026, LMS-036, LMS-039, LMS-061","As a team, we want one test that walks the whole Solo workflow so that a broken step is caught before release.","1. A Pest feature test registers a Solo laboratory, registers a patient, creates an order, records a payment, collects and receives the sample, enters and approves results, and downloads the PDF.
+2. Each step asserts the order, item, sample, and invoice statuses from §5.2.
+3. The test runs in CI (LMS-061).
+4. In M2 it is extended to a Basic tenant to cover separation of duties (R10).",This is the scripted test named in the M1 exit criteria.
