@@ -1,0 +1,75 @@
+<?php
+
+use App\Enums\TenantStatus;
+use App\Exceptions\Tenancy\PlatformAdminTenantException;
+use App\Models\Plan;
+use App\Models\Tenant;
+use App\Models\User;
+use Illuminate\Database\QueryException;
+use Illuminate\Support\Facades\Schema;
+
+test('tenancy tables exist', function () {
+    expect(Schema::hasTable('plans'))->toBeTrue()
+        ->and(Schema::hasTable('tenants'))->toBeTrue()
+        ->and(Schema::hasTable('patients'))->toBeTrue()
+        ->and(Schema::hasTable('orders'))->toBeTrue()
+        ->and(Schema::hasTable('invoices'))->toBeTrue();
+});
+
+test('users table has a nullable tenant foreign key and platform admin flag', function () {
+    expect(Schema::hasColumns('users', ['tenant_id', 'is_platform_admin']))->toBeTrue();
+
+    $platformAdmin = User::factory()->platformAdmin()->create();
+
+    expect($platformAdmin->tenant_id)->toBeNull()
+        ->and($platformAdmin->is_platform_admin)->toBeTrue()
+        ->and($platformAdmin->isPlatformAdmin())->toBeTrue();
+
+    $tenantUser = User::factory()->create();
+
+    expect($tenantUser->tenant_id)->toBe($tenantUser->tenant->id)
+        ->and($tenantUser->is_platform_admin)->toBeFalse()
+        ->and($tenantUser->isPlatformAdmin())->toBeFalse();
+});
+
+test('users tenant_id must reference an existing tenant', function () {
+    expect(fn () => User::factory()->create(['tenant_id' => 999999]))
+        ->toThrow(QueryException::class);
+});
+
+test('a tenant that still has users cannot be deleted', function () {
+    $user = User::factory()->create();
+
+    expect(fn () => $user->tenant->delete())->toThrow(QueryException::class);
+
+    $this->assertModelExists($user->tenant);
+    expect($user->fresh()->tenant_id)->toBe($user->tenant_id);
+});
+
+test('a platform admin cannot be created inside a tenant', function () {
+    $tenant = Tenant::factory()->create();
+
+    expect(fn () => User::factory()->platformAdmin()->create(['tenant_id' => $tenant->id]))
+        ->toThrow(PlatformAdminTenantException::class);
+
+    $this->assertDatabaseMissing('users', ['is_platform_admin' => true]);
+});
+
+test('a tenant user cannot be promoted to platform admin while keeping the tenant', function () {
+    $user = User::factory()->create();
+
+    $user->is_platform_admin = true;
+
+    expect(fn () => $user->save())->toThrow(PlatformAdminTenantException::class);
+    expect($user->fresh()->is_platform_admin)->toBeFalse();
+});
+
+test('tenants belong to plans and cast their status', function () {
+    $plan = Plan::factory()->create();
+    $tenant = Tenant::factory()->for($plan)->create();
+
+    expect($tenant->plan->is($plan))->toBeTrue()
+        ->and($plan->tenants()->whereKey($tenant->id)->exists())->toBeTrue()
+        ->and($tenant->status)->toBe(TenantStatus::Active)
+        ->and(Tenant::factory()->suspended()->create()->status)->toBe(TenantStatus::Suspended);
+});
