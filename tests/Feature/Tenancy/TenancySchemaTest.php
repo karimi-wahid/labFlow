@@ -2,6 +2,7 @@
 
 use App\Enums\TenantStatus;
 use App\Enums\UserRole;
+use App\Exceptions\Domain\PlanRoleNotAllowedException;
 use App\Exceptions\Tenancy\PlatformAdminTenantException;
 use App\Models\Plan;
 use App\Models\Tenant;
@@ -34,8 +35,13 @@ test('users table has a nullable tenant foreign key and platform admin flag', fu
 });
 
 test('users tenant_id must reference an existing tenant', function () {
-    expect(fn () => User::factory()->create(['tenant_id' => 999999]))
+    expect(fn () => User::factory()->create(['tenant_id' => 999999, 'role' => null]))
         ->toThrow(QueryException::class);
+});
+
+test('a user with a role cannot be saved for a tenant that does not exist', function () {
+    expect(fn () => User::factory()->create(['tenant_id' => 999999, 'role' => UserRole::Doctor]))
+        ->toThrow(PlanRoleNotAllowedException::class);
 });
 
 test('a tenant that still has users cannot be deleted', function () {

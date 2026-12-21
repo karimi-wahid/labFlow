@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\TenantStatus;
+use App\Enums\UserRole;
 use Database\Factories\TenantFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -102,6 +103,38 @@ class Tenant extends Model
     public function orders(): HasMany
     {
         return $this->hasMany(Order::class);
+    }
+
+    /**
+     * Number of active users occupying seats on the tenant's plan (E1).
+     */
+    public function activeUsersCount(): int
+    {
+        return $this->users()->where('is_active', true)->count();
+    }
+
+    /**
+     * Determine whether the tenant may add another active user (E3, E4).
+     */
+    public function canAddUser(): bool
+    {
+        $plan = $this->plan;
+
+        if ($plan->isSolo()) {
+            return false;
+        }
+
+        return $this->activeUsersCount() < $plan->max_users;
+    }
+
+    /**
+     * Roles users of this tenant may hold, based on its plan (E2).
+     *
+     * @return array<int, UserRole>
+     */
+    public function allowedRoles(): array
+    {
+        return UserRole::assignableForPlan($this->plan);
     }
 
     /**

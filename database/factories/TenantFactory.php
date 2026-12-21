@@ -59,6 +59,18 @@ class TenantFactory extends Factory
      */
     public function forRole(UserRole $role): static
     {
-        return $role === UserRole::Owner ? $this->solo() : $this;
+        if ($role === UserRole::Owner) {
+            return $this->solo();
+        }
+
+        return $this->state(fn (array $attributes) => [
+            'plan_id' => Plan::factory()->state([
+                'max_users' => 4,
+                'allowed_roles' => array_values(array_unique([
+                    UserRole::Doctor->value,
+                    $role->value,
+                ])),
+            ]),
+        ]);
     }
 }

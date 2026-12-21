@@ -44,7 +44,7 @@ class User extends Authenticatable
     {
         static::saving(function (User $user): void {
             static::ensurePlatformAdminStaysOutsideTenants($user);
-            static::ensureOwnerRoleIsOnSoloPlan($user);
+            static::ensureRoleIsAllowedOnPlan($user);
         });
     }
 
@@ -67,18 +67,20 @@ class User extends Authenticatable
     }
 
     /**
-     * The Owner role is only valid for a user of a tenant on the Solo plan (§3).
+     * A user's role must be allowed by their tenant's plan (§3 E2).
      */
-    protected static function ensureOwnerRoleIsOnSoloPlan(User $user): void
+    protected static function ensureRoleIsAllowedOnPlan(User $user): void
     {
-        if ($user->role !== UserRole::Owner || ! $user->isDirty(['role', 'tenant_id'])) {
+        if ($user->is_platform_admin || $user->role === null || ! $user->isDirty(['role', 'tenant_id'])) {
             return;
         }
 
-        $plan = Tenant::query()->with('plan')->find($user->tenant_id)?->plan;
+        $plan = $user->tenant_id === null
+            ? null
+            : Tenant::query()->with('plan')->find($user->tenant_id)?->plan;
 
-        if ($plan === null || ! $plan->allowsRole(UserRole::Owner)) {
-            throw PlanRoleNotAllowedException::forRole(UserRole::Owner);
+        if ($plan === null || ! $plan->allowsRole($user->role)) {
+            throw PlanRoleNotAllowedException::forRole($user->role);
         }
     }
 
