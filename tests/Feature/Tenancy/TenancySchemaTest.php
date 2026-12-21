@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\TenantStatus;
+use App\Enums\UserRole;
 use App\Exceptions\Tenancy\PlatformAdminTenantException;
 use App\Models\Plan;
 use App\Models\Tenant;
@@ -63,6 +64,16 @@ test('a tenant user cannot be promoted to platform admin while keeping the tenan
     expect(fn () => $user->save())->toThrow(PlatformAdminTenantException::class);
     expect($user->fresh()->is_platform_admin)->toBeFalse();
 });
+
+test('a platform admin cannot hold a tenant role or the owner flag', function (array $attributes) {
+    expect(fn () => User::factory()->platformAdmin()->create($attributes))
+        ->toThrow(PlatformAdminTenantException::class, 'A platform admin cannot hold a tenant role or the owner flag.');
+
+    $this->assertDatabaseMissing('users', ['is_platform_admin' => true]);
+})->with([
+    'with a role' => [['role' => UserRole::Doctor]],
+    'with the owner flag' => [['is_owner' => true]],
+]);
 
 test('tenants belong to plans and cast their status', function () {
     $plan = Plan::factory()->create();

@@ -52,6 +52,14 @@ trait BelongsToTenant
         });
     }
 
+    /**
+     * Cast tenant_id to an integer so strict comparisons do not depend on the database driver.
+     */
+    public function initializeBelongsToTenant(): void
+    {
+        $this->mergeCasts(['tenant_id' => 'integer']);
+    }
+
     protected static function ensureTenantContextMatches(Model $model): void
     {
         $tenantId = app(TenantContext::class)->tenantId();

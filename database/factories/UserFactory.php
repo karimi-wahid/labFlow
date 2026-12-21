@@ -2,6 +2,7 @@
 
 namespace Database\Factories;
 
+use App\Enums\UserRole;
 use App\Models\Tenant;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
@@ -26,8 +27,13 @@ class UserFactory extends Factory
     public function definition(): array
     {
         return [
-            'tenant_id' => Tenant::factory(),
+            'tenant_id' => fn (array $attributes) => ($attributes['role'] ?? null) instanceof UserRole
+                ? Tenant::factory()->forRole($attributes['role'])
+                : Tenant::factory(),
             'is_platform_admin' => false,
+            'role' => UserRole::Doctor,
+            'is_owner' => false,
+            'is_active' => true,
             'name' => fake()->name(),
             'email' => fake()->unique()->safeEmail(),
             'email_verified_at' => now(),
@@ -47,6 +53,27 @@ class UserFactory extends Factory
     }
 
     /**
+     * Indicate the user's role.
+     */
+    public function role(UserRole $role): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'role' => $role,
+        ]);
+    }
+
+    /**
+     * Indicate that the user is a Solo owner.
+     */
+    public function owner(): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'role' => UserRole::Owner,
+            'is_owner' => true,
+        ]);
+    }
+
+    /**
      * Indicate that the user is a platform administrator with no tenant.
      */
     public function platformAdmin(): static
@@ -54,6 +81,8 @@ class UserFactory extends Factory
         return $this->state(fn (array $attributes) => [
             'tenant_id' => null,
             'is_platform_admin' => true,
+            'role' => null,
+            'is_owner' => false,
         ]);
     }
 
@@ -65,6 +94,8 @@ class UserFactory extends Factory
         return $this->state(fn (array $attributes) => [
             'tenant_id' => null,
             'is_platform_admin' => false,
+            'role' => null,
+            'is_owner' => false,
         ]);
     }
 }

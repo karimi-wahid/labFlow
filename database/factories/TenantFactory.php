@@ -3,6 +3,7 @@
 namespace Database\Factories;
 
 use App\Enums\TenantStatus;
+use App\Enums\UserRole;
 use App\Models\Plan;
 use App\Models\Tenant;
 use Illuminate\Database\Eloquent\Factories\Factory;
@@ -41,5 +42,23 @@ class TenantFactory extends Factory
         return $this->state(fn (array $attributes) => [
             'status' => TenantStatus::Suspended,
         ]);
+    }
+
+    /**
+     * Indicate that the tenant is on the Solo plan, reusing it when it already exists (its slug is unique).
+     */
+    public function solo(): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'plan_id' => fn () => Plan::query()->where('slug', Plan::SOLO_SLUG)->value('id') ?? Plan::factory()->solo(),
+        ]);
+    }
+
+    /**
+     * Indicate a tenant whose plan allows the given role.
+     */
+    public function forRole(UserRole $role): static
+    {
+        return $role === UserRole::Owner ? $this->solo() : $this;
     }
 }

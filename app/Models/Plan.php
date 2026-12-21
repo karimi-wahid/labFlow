@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\UserRole;
 use Database\Factories\PlanFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -29,6 +30,11 @@ class Plan extends Model
     use HasFactory;
 
     /**
+     * The slug of the single-user plan, the only plan that allows the Owner role (§3).
+     */
+    public const SOLO_SLUG = 'solo';
+
+    /**
      * Get the attributes that should be cast.
      *
      * @return array<string, string>
@@ -43,6 +49,26 @@ class Plan extends Model
             'is_active' => 'boolean',
             'sort_order' => 'integer',
         ];
+    }
+
+    public function isSolo(): bool
+    {
+        return $this->slug === self::SOLO_SLUG;
+    }
+
+    /**
+     * Determine whether users on this plan may hold the given role.
+     *
+     * The Owner role belongs to the Solo plan only, even if another plan lists it;
+     * every other role must be listed in the plan's allowed_roles.
+     */
+    public function allowsRole(UserRole $role): bool
+    {
+        if ($role === UserRole::Owner) {
+            return $this->isSolo();
+        }
+
+        return in_array($role->value, $this->allowed_roles ?? [], true);
     }
 
     /**

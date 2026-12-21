@@ -2,6 +2,7 @@
 
 namespace Database\Factories;
 
+use App\Enums\UserRole;
 use App\Models\Plan;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Support\Str;
@@ -30,5 +31,18 @@ class PlanFactory extends Factory
             'is_active' => true,
             'sort_order' => 0,
         ];
+    }
+
+    /**
+     * Indicate that the plan is the single-user Solo plan, the only one allowing the Owner role.
+     */
+    public function solo(): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'slug' => Plan::SOLO_SLUG,
+            'name' => 'Solo',
+            'max_users' => 1,
+            'allowed_roles' => [UserRole::Owner->value],
+        ]);
     }
 }
