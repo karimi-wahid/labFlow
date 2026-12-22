@@ -4,14 +4,19 @@ namespace App\Http\Controllers;
 
 use App\Models\Tenant;
 use App\Models\User;
+use App\Support\Shell\ShellCounters;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
 
 class DashboardController extends Controller
 {
+    public function __construct(private readonly ShellCounters $counters) {}
+
     /**
      * Show the dashboard with the onboarding checklist for the user's laboratory.
+     *
+     * The shared counters are reloaded here because this page displays them.
      */
     public function __invoke(Request $request): Response
     {
@@ -25,6 +30,7 @@ class DashboardController extends Controller
 
         return Inertia::render('dashboard', [
             'onboarding' => $tenant === null ? null : $this->onboardingChecklist($tenant),
+            'counters' => $this->counters->prop($user, $tenant, fresh: true),
         ]);
     }
 

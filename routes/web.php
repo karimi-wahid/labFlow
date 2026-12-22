@@ -7,6 +7,40 @@ Route::inertia('/', 'welcome')->name('home');
 
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('dashboard', DashboardController::class)->name('dashboard');
+
+    Route::inertia('plan', 'plan')
+        ->middleware('permission:plan.view')
+        ->name('plan');
+
+    Route::inertia('patients', 'placeholder', [
+        'title' => 'Patients',
+        'description' => 'The patient directory is coming in a later release.',
+    ])->middleware('permission:patients.view')->name('patients.index');
+
+    Route::inertia('orders', 'placeholder', [
+        'title' => 'Orders',
+        'description' => 'Laboratory orders are coming in a later release.',
+    ])->middleware('permission:orders.view')->name('orders.index');
+
+    Route::inertia('samples', 'placeholder', [
+        'title' => 'Samples',
+        'description' => 'The sample collection worklist is coming in a later release.',
+    ])->middleware('permission:samples.collect')->name('samples.index');
+
+    Route::inertia('lab/worklist', 'placeholder', [
+        'title' => 'Lab Worklist',
+        'description' => 'Result entry is coming in a later release.',
+    ])->middleware('permission:results.enter')->name('lab.worklist');
+
+    Route::inertia('reviews', 'placeholder', [
+        'title' => 'Reviews',
+        'description' => 'The review queue is coming in a later release.',
+    ])->middleware('permission:results.approve')->name('reviews.index');
+
+    Route::inertia('team', 'placeholder', [
+        'title' => 'Team',
+        'description' => 'Team management is coming in a later release.',
+    ])->middleware('permission:users.manage')->name('team.index');
 });
 
 require __DIR__.'/settings.php';

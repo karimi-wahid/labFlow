@@ -2,7 +2,12 @@
 
 namespace App\Http\Middleware;
 
+use App\Enums\UserRole;
+use App\Models\User;
+use App\Support\Navigation\NavigationBuilder;
+use App\Support\Shell\ShellCounters;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
 use Inertia\Middleware;
 
 class HandleInertiaRequests extends Middleware
@@ -15,6 +20,11 @@ class HandleInertiaRequests extends Middleware
      * @var string
      */
     protected $rootView = 'app';
+
+    public function __construct(
+        private readonly NavigationBuilder $navigation,
+        private readonly ShellCounters $counters,
+    ) {}
 
     /**
      * Determines the current asset version.
@@ -35,7 +45,15 @@ class HandleInertiaRequests extends Middleware
      */
     public function share(Request $request): array
     {
-        $user = $request->user();
+        $authenticatedUser = $request->user();
+        $user = $authenticatedUser instanceof User ? $authenticatedUser : null;
+
+        if ($user !== null && ! $user->isPlatformAdmin()) {
+            $user->loadMissing(['tenant.plan']);
+        }
+
+        $tenant = $user === null || $user->isPlatformAdmin() ? null : $user->tenant;
+        $plan = $tenant?->plan;
 
         return [
             ...parent::share($request),
@@ -55,6 +73,29 @@ class HandleInertiaRequests extends Middleware
                     'updated_at' => $user->updated_at?->toIso8601String(),
                 ],
             ],
+            'tenant' => $tenant === null ? null : [
+                'id' => $tenant->id,
+                'name' => $tenant->name,
+                'slug' => $tenant->slug,
+                'logo' => $tenant->logo_path === null
+                    ? null
+                    : Storage::disk('public')->url($tenant->logo_path),
+                'status' => $tenant->status->value,
+            ],
+            'plan' => $plan === null ? null : [
+                'slug' => $plan->slug,
+                'name' => $plan->name,
+                'seats' => $plan->max_users,
+                'roles' => array_map(
+                    static fn (UserRole $role): array => [
+                        'value' => $role->value,
+                        'label' => $role->label(),
+                    ],
+                    UserRole::assignableForPlan($plan),
+                ),
+            ],
+            'navigation' => $this->navigation->main($user, $plan),
+            'counters' => $this->counters->prop($user, $tenant),
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
         ];
     }
