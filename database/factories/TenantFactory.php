@@ -30,8 +30,6 @@ class TenantFactory extends Factory
             'phone' => fake()->optional()->phoneNumber(),
             'address' => fake()->optional()->address(),
             'email' => fake()->optional()->safeEmail(),
-            'timezone' => 'Asia/Kabul',
-            'currency' => 'AFN',
             'status' => TenantStatus::Active,
             'settings' => [],
         ];

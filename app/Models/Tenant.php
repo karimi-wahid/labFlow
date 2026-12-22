@@ -59,6 +59,16 @@ class Tenant extends Model
     use HasFactory;
 
     /**
+     * Default values for new laboratories, matching the column defaults.
+     *
+     * @var array<string, string>
+     */
+    protected $attributes = [
+        'timezone' => 'Asia/Kabul',
+        'currency' => 'AFN',
+    ];
+
+    /**
      * Get the attributes that should be cast.
      *
      * @return array<string, string>
@@ -143,5 +153,21 @@ class Tenant extends Model
     public function invoices(): HasMany
     {
         return $this->hasMany(Invoice::class);
+    }
+
+    /**
+     * @return HasMany<TestCategory, $this>
+     */
+    public function testCategories(): HasMany
+    {
+        return $this->hasMany(TestCategory::class);
+    }
+
+    /**
+     * @return HasMany<LabTest, $this>
+     */
+    public function labTests(): HasMany
+    {
+        return $this->hasMany(LabTest::class);
     }
 }

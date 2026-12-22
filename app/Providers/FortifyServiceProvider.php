@@ -4,6 +4,8 @@ namespace App\Providers;
 
 use App\Actions\Fortify\CreateNewUser;
 use App\Actions\Fortify\ResetUserPassword;
+use App\Enums\UserRole;
+use App\Models\Plan;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
@@ -65,9 +67,45 @@ class FortifyServiceProvider extends ServiceProvider
 
         Fortify::registerView(fn () => Inertia::render('auth/register', [
             'passwordRules' => Password::defaults()->toPasswordRulesString(),
+            'plans' => $this->registerPlans(),
         ]));
 
         Fortify::confirmPasswordView(fn () => Inertia::render('auth/confirm-password'));
+    }
+
+    /**
+     * Active subscription plans with the roles selectable on each plan.
+     *
+     * @return array<int, array{
+     *     slug: string,
+     *     name: string,
+     *     max_users: int,
+     *     role_locked: bool,
+     *     roles: array<int, array{value: string, label: string}>,
+     * }>
+     */
+    private function registerPlans(): array
+    {
+        return Plan::query()
+            ->where('is_active', true)
+            ->orderBy('sort_order')
+            ->orderBy('name')
+            ->get()
+            ->map(fn (Plan $plan): array => [
+                'slug' => $plan->slug,
+                'name' => $plan->name,
+                'max_users' => $plan->max_users,
+                'role_locked' => $plan->isSolo(),
+                'roles' => array_map(
+                    static fn (UserRole $role): array => [
+                        'value' => $role->value,
+                        'label' => $role->label(),
+                    ],
+                    UserRole::assignableForPlan($plan),
+                ),
+            ])
+            ->values()
+            ->all();
     }
 
     /**
