@@ -7,6 +7,7 @@ use App\Exceptions\Domain\PlanRoleNotAllowedException;
 use App\Models\LabTest;
 use App\Models\Plan;
 use App\Models\Tenant;
+use App\Models\TenantSequence;
 use App\Models\TestCategory;
 use App\Models\User;
 use App\Support\Tenancy\TenantContext;
@@ -71,7 +72,13 @@ test('register laboratory action creates the tenant, owner and starter catalog',
 
     TenantContext::run($tenant, function (): void {
         expect(TestCategory::query()->count())->toBe(7)
-            ->and(LabTest::query()->count())->toBe(19);
+            ->and(LabTest::query()->count())->toBe(19)
+            ->and(TenantSequence::query()->orderBy('key')->pluck('next_number', 'key')->all())->toBe([
+                'INV' => 1,
+                'ORD' => 1,
+                'PAT' => 1,
+                'SMP' => 1,
+            ]);
     });
 
     expect(app(TenantContext::class)->hasTenant())->toBeFalse();

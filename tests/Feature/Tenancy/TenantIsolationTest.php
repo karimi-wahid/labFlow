@@ -6,6 +6,7 @@ use App\Models\Invoice;
 use App\Models\Order;
 use App\Models\Patient;
 use App\Models\Tenant;
+use App\Models\TenantSequence;
 use App\Models\User;
 use App\Support\Tenancy\TenantContext;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
@@ -29,6 +30,10 @@ function tenantModelAttributes(string $modelClass): array
             'invoice_number' => 'INV-000001',
             'order_id' => Order::factory()->create()->id,
         ],
+        TenantSequence::class => [
+            'key' => 'ORD',
+            'next_number' => 1,
+        ],
     };
 }
 
@@ -41,6 +46,7 @@ function tenantModelUpdates(string $modelClass): array
         Patient::class => ['full_name' => 'Changed'],
         Order::class => ['clinical_notes' => 'Changed'],
         Invoice::class => ['void_reason' => 'Changed'],
+        TenantSequence::class => ['next_number' => 5],
     };
 }
 
@@ -48,6 +54,7 @@ dataset('tenant owned models', [
     'patient' => [Patient::class],
     'order' => [Order::class],
     'invoice' => [Invoice::class],
+    'tenant sequence' => [TenantSequence::class],
 ]);
 
 test('tenant models throw when queried without a tenant context', function (string $modelClass) {

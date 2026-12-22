@@ -9,6 +9,7 @@ use App\Exceptions\Domain\PlanRoleNotAllowedException;
 use App\Models\Plan;
 use App\Models\Tenant;
 use App\Models\User;
+use App\Support\Numbering\DocumentNumberGenerator;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -16,7 +17,10 @@ use Illuminate\Validation\ValidationException;
 
 class RegisterLaboratory
 {
-    public function __construct(private readonly ApplyStarterCatalog $applyStarterCatalog) {}
+    public function __construct(
+        private readonly ApplyStarterCatalog $applyStarterCatalog,
+        private readonly DocumentNumberGenerator $documentNumbers,
+    ) {}
 
     /**
      * Create a laboratory workspace and its owner account in one transaction.
@@ -60,6 +64,7 @@ class RegisterLaboratory
                 $user->save();
 
                 $this->applyStarterCatalog->handle($tenant);
+                $this->documentNumbers->createSequences($tenant);
 
                 return $user;
             });
