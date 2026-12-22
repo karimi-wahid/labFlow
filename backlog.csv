@@ -1,17 +1,17 @@
 ﻿ID,Epic,Title,Status,Priority,Size,Milestone,Depends On,Story,Acceptance Criteria,Notes
-LMS-001,"E0 — Foundation, tenancy and onboarding",Tenancy core and row-level isolation,To Do,P0,L,M0,—,"As a platform operator, I want every laboratory's data isolated so that no tenant can see or change another tenant's records.","1. `tenants` and `plans` tables exist; `users.tenant_id` is a nullable FK (null = platform admin).
+LMS-001,"E0 — Foundation, tenancy and onboarding",Tenancy core and row-level isolation,Done,P0,L,M0,—,"As a platform operator, I want every laboratory's data isolated so that no tenant can see or change another tenant's records.","1. `tenants` and `plans` tables exist; `users.tenant_id` is a nullable FK (null = platform admin).
 2. `BelongsToTenant` + `TenantScope`; `tenant_id` is filled from `TenantContext` on create and is never fillable.
 3. `TenantContext` is resolved from the authenticated user by middleware; tenant models throw when queried without context.
 4. Implicit route model binding is tenant-scoped (cross-tenant ID → 404).
 5. Tests cover list/create/update/delete isolation for at least `Patient`, `Order`, and `Invoice`.
 6. Platform-admin tenant access is explicit and covered by tests.","Single database, shared schema. No subdomains in v1."
-LMS-002,"E0 — Foundation, tenancy and onboarding","Roles, owner flag and permission engine",To Do,P0,M,M0,LMS-001,"As an administrator, I want capability-based permissions so each role sees exactly its work.","1. `UserRole` and `Permission` enums exist; `UserRole::permissions()` implements §4.
+LMS-002,"E0 — Foundation, tenancy and onboarding","Roles, owner flag and permission engine",Done,P0,M,M0,LMS-001,"As an administrator, I want capability-based permissions so each role sees exactly its work.","1. `UserRole` and `Permission` enums exist; `UserRole::permissions()` implements §4.
 2. `User::hasPermission()` works; policies and `permission:` middleware use it.
 3. `is_owner` adds the administrative and billing-oversight set only; it never grants clinical actions.
 4. The `Owner` role is only valid on the Solo plan.
 5. A Pest dataset asserts the full role × permission matrix.
 6. The frontend navigation consumes the same permission list.",
-LMS-003,"E0 — Foundation, tenancy and onboarding",Plans and entitlement rules,To Do,P0,M,M0,LMS-001,"As a platform operator, I want plans to enforce seats and roles so pricing tiers are real, not cosmetic.","1. `PlanSeeder` seeds Solo (1, Owner), Basic (2, Doctor + Lab), Standard (3, + Receptionist), Professional (4, + Manager) with price and features fields.
+LMS-003,"E0 — Foundation, tenancy and onboarding",Plans and entitlement rules,Done,P0,M,M0,LMS-001,"As a platform operator, I want plans to enforce seats and roles so pricing tiers are real, not cosmetic.","1. `PlanSeeder` seeds Solo (1, Owner), Basic (2, Doctor + Lab), Standard (3, + Receptionist), Professional (4, + Manager) with price and features fields.
 2. `Plan::allowsRole()`, `Tenant::activeUsersCount()`, `Tenant::canAddUser()`, `Tenant::allowedRoles()` exist.
 3. Seat and role checks are enforced in actions, not only the UI.
 4. Tests cover each plan's limits and allowed roles.
