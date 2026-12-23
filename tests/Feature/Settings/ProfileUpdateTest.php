@@ -1,6 +1,8 @@
 <?php
 
+use App\Models\AuditLog;
 use App\Models\User;
+use App\Support\Tenancy\TenantContext;
 
 test('profile page is displayed', function () {
     $user = User::factory()->create();
@@ -123,4 +125,40 @@ test('correct password must be provided to delete account', function () {
         ->assertRedirect(route('profile.edit'));
 
     expect($user->fresh())->not->toBeNull();
+});
+
+test('users who appear in the audit trail cannot delete their account', function () {
+    $user = User::factory()->create();
+    TenantContext::run($user->tenant, fn () => AuditLog::factory()->create(['user_id' => $user->id]));
+
+    $response = $this
+        ->actingAs($user)
+        ->from(route('profile.edit'))
+        ->delete(route('profile.destroy'), [
+            'password' => 'password',
+        ]);
+
+    $response
+        ->assertSessionHasErrors(['password' => 'Your account appears in the laboratory audit trail and cannot be deleted. Ask an owner or manager to deactivate it instead.'])
+        ->assertRedirect(route('profile.edit'));
+
+    $this->assertAuthenticatedAs($user);
+    expect($user->fresh())->not->toBeNull();
+});
+
+test('platform administrators cannot delete their account from settings', function () {
+    $admin = User::factory()->platformAdmin()->create();
+
+    $response = $this
+        ->actingAs($admin)
+        ->from(route('profile.edit'))
+        ->delete(route('profile.destroy'), [
+            'password' => 'password',
+        ]);
+
+    $response
+        ->assertSessionHasErrors(['password' => 'Platform administrator accounts cannot be deleted from settings.'])
+        ->assertRedirect(route('profile.edit'));
+
+    expect($admin->fresh())->not->toBeNull();
 });

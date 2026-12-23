@@ -2,8 +2,21 @@
 
 namespace App\Providers;
 
+use App\Models\AuditLog;
+use App\Models\Invoice;
+use App\Models\LabTest;
+use App\Models\LabTestComponent;
+use App\Models\Order;
+use App\Models\Patient;
+use App\Models\Plan;
+use App\Models\ReferenceRange;
+use App\Models\Tenant;
+use App\Models\TenantSequence;
+use App\Models\TestCategory;
+use App\Models\User;
 use App\Support\Tenancy\TenantContext;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\ServiceProvider;
@@ -25,6 +38,31 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         $this->configureDefaults();
+        $this->configureMorphMap();
+    }
+
+    /**
+     * Store stable aliases instead of class names in polymorphic columns.
+     *
+     * Audit rows are append-only, so a class rename could never be fixed in
+     * them; enforcing the map makes an unregistered model fail loudly.
+     */
+    protected function configureMorphMap(): void
+    {
+        Relation::enforceMorphMap([
+            'audit_log' => AuditLog::class,
+            'invoice' => Invoice::class,
+            'lab_test' => LabTest::class,
+            'lab_test_component' => LabTestComponent::class,
+            'order' => Order::class,
+            'patient' => Patient::class,
+            'plan' => Plan::class,
+            'reference_range' => ReferenceRange::class,
+            'tenant' => Tenant::class,
+            'tenant_sequence' => TenantSequence::class,
+            'test_category' => TestCategory::class,
+            'user' => User::class,
+        ]);
     }
 
     /**

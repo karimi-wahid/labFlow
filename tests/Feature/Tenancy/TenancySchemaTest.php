@@ -16,7 +16,24 @@ test('tenancy tables exist', function () {
         ->and(Schema::hasTable('patients'))->toBeTrue()
         ->and(Schema::hasTable('orders'))->toBeTrue()
         ->and(Schema::hasTable('invoices'))->toBeTrue()
-        ->and(Schema::hasTable('tenant_sequences'))->toBeTrue();
+        ->and(Schema::hasTable('tenant_sequences'))->toBeTrue()
+        ->and(Schema::hasTable('audit_logs'))->toBeTrue();
+});
+
+test('audit_logs table has the append-only trail fields and no updated_at column', function () {
+    expect(Schema::hasColumns('audit_logs', [
+        'id',
+        'tenant_id',
+        'user_id',
+        'event',
+        'subject_type',
+        'subject_id',
+        'description',
+        'properties',
+        'ip',
+        'created_at',
+    ]))->toBeTrue()
+        ->and(Schema::hasColumn('audit_logs', 'updated_at'))->toBeFalse();
 });
 
 test('users table has a nullable tenant foreign key and platform admin flag', function () {
