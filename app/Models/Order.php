@@ -2,12 +2,14 @@
 
 namespace App\Models;
 
+use App\Enums\OrderStatus;
 use App\Models\Concerns\BelongsToTenant;
 use Database\Factories\OrderFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Carbon;
 
@@ -17,7 +19,7 @@ use Illuminate\Support\Carbon;
  * @property string $order_number
  * @property int $patient_id
  * @property int|null $doctor_id
- * @property string $status
+ * @property OrderStatus $status
  * @property string $priority
  * @property string|null $clinical_notes
  * @property int|null $created_by
@@ -52,6 +54,7 @@ class Order extends Model
     protected function casts(): array
     {
         return [
+            'status' => OrderStatus::class,
             'completed_at' => 'datetime',
             'cancelled_at' => 'datetime',
         ];
@@ -87,5 +90,21 @@ class Order extends Model
     public function invoice(): HasOne
     {
         return $this->hasOne(Invoice::class);
+    }
+
+    /**
+     * @return HasMany<OrderItem, $this>
+     */
+    public function items(): HasMany
+    {
+        return $this->hasMany(OrderItem::class);
+    }
+
+    /**
+     * @return HasMany<Sample, $this>
+     */
+    public function samples(): HasMany
+    {
+        return $this->hasMany(Sample::class);
     }
 }

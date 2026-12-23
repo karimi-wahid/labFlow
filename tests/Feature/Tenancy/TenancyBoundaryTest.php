@@ -33,7 +33,17 @@ test('only platform admin controllers query tenant tables through the query buil
         ->map(fn (string $class) => (new $class)->getTable())
         ->values();
 
-    expect($tenantTables)->toContain('patients', 'orders', 'invoices', 'tenant_sequences', 'audit_logs');
+    expect($tenantTables)->toContain(
+        'patients',
+        'orders',
+        'order_items',
+        'samples',
+        'results',
+        'invoices',
+        'payments',
+        'tenant_sequences',
+        'audit_logs',
+    );
 
     $tablePattern = '/DB::table\(\s*[\'"]('.$tenantTables->map(fn (string $table) => preg_quote($table, '/'))->implode('|').')[\'"]/';
 

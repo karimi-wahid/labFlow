@@ -7,9 +7,13 @@ use App\Models\Invoice;
 use App\Models\LabTest;
 use App\Models\LabTestComponent;
 use App\Models\Order;
+use App\Models\OrderItem;
 use App\Models\Patient;
+use App\Models\Payment;
 use App\Models\Plan;
 use App\Models\ReferenceRange;
+use App\Models\Result;
+use App\Models\Sample;
 use App\Models\Tenant;
 use App\Models\TenantSequence;
 use App\Models\TestCategory;
@@ -55,9 +59,13 @@ class AppServiceProvider extends ServiceProvider
             'lab_test' => LabTest::class,
             'lab_test_component' => LabTestComponent::class,
             'order' => Order::class,
+            'order_item' => OrderItem::class,
             'patient' => Patient::class,
+            'payment' => Payment::class,
             'plan' => Plan::class,
             'reference_range' => ReferenceRange::class,
+            'result' => Result::class,
+            'sample' => Sample::class,
             'tenant' => Tenant::class,
             'tenant_sequence' => TenantSequence::class,
             'test_category' => TestCategory::class,

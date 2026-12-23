@@ -15,10 +15,38 @@ test('tenancy tables exist', function () {
         ->and(Schema::hasTable('tenants'))->toBeTrue()
         ->and(Schema::hasTable('patients'))->toBeTrue()
         ->and(Schema::hasTable('orders'))->toBeTrue()
+        ->and(Schema::hasTable('order_items'))->toBeTrue()
+        ->and(Schema::hasTable('samples'))->toBeTrue()
+        ->and(Schema::hasTable('results'))->toBeTrue()
         ->and(Schema::hasTable('invoices'))->toBeTrue()
+        ->and(Schema::hasTable('payments'))->toBeTrue()
         ->and(Schema::hasTable('tenant_sequences'))->toBeTrue()
         ->and(Schema::hasTable('audit_logs'))->toBeTrue();
 });
+
+test('clinical and billing tables have the expected columns', function (string $table, array $columns) {
+    expect(Schema::hasColumns($table, $columns))->toBeTrue();
+})->with([
+    'order items' => ['order_items', [
+        'id', 'tenant_id', 'order_id', 'lab_test_id', 'test_code', 'test_name', 'price_minor',
+        'status', 'sample_id', 'result_entered_by', 'result_entered_at', 'reviewed_by',
+        'reviewed_at', 'rejection_reason', 'amended_by', 'amended_at', 'amendment_reason',
+        'created_at', 'updated_at',
+    ]],
+    'samples' => ['samples', [
+        'id', 'tenant_id', 'order_id', 'sample_code', 'sample_type', 'status', 'collected_by',
+        'collected_at', 'received_by', 'received_at', 'rejected_by', 'rejected_at',
+        'rejection_reason', 'created_at', 'updated_at',
+    ]],
+    'results' => ['results', [
+        'id', 'tenant_id', 'order_item_id', 'lab_test_component_id', 'value', 'numeric_value',
+        'abnormal_flag', 'notes', 'created_at', 'updated_at',
+    ]],
+    'payments' => ['payments', [
+        'id', 'tenant_id', 'invoice_id', 'amount_minor', 'method', 'paid_at', 'reference',
+        'note', 'received_by', 'created_at', 'updated_at',
+    ]],
+]);
 
 test('audit_logs table has the append-only trail fields and no updated_at column', function () {
     expect(Schema::hasColumns('audit_logs', [

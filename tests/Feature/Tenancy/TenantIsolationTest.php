@@ -1,10 +1,17 @@
 <?php
 
+use App\Enums\PaymentMethod;
 use App\Exceptions\Tenancy\CrossTenantWriteException;
 use App\Exceptions\Tenancy\TenantNotResolvedException;
 use App\Models\Invoice;
+use App\Models\LabTest;
+use App\Models\LabTestComponent;
 use App\Models\Order;
+use App\Models\OrderItem;
 use App\Models\Patient;
+use App\Models\Payment;
+use App\Models\Result;
+use App\Models\Sample;
 use App\Models\Tenant;
 use App\Models\TenantSequence;
 use App\Models\User;
@@ -26,9 +33,32 @@ function tenantModelAttributes(string $modelClass): array
             'order_number' => 'ORD-000001',
             'patient_id' => Patient::factory()->create()->id,
         ],
+        OrderItem::class => [
+            'order_id' => Order::factory()->create()->id,
+            'lab_test_id' => LabTest::factory()->create()->id,
+            'test_code' => 'TEST1',
+            'test_name' => 'Test One',
+            'price_minor' => 1000,
+        ],
+        Sample::class => [
+            'order_id' => Order::factory()->create()->id,
+            'sample_code' => 'SMP-000001',
+            'sample_type' => 'blood',
+        ],
+        Result::class => [
+            'order_item_id' => OrderItem::factory()->create()->id,
+            'lab_test_component_id' => LabTestComponent::factory()->create()->id,
+            'value' => '5.0',
+        ],
         Invoice::class => [
             'invoice_number' => 'INV-000001',
             'order_id' => Order::factory()->create()->id,
+        ],
+        Payment::class => [
+            'invoice_id' => Invoice::factory()->create()->id,
+            'amount_minor' => 1000,
+            'method' => PaymentMethod::Cash->value,
+            'paid_at' => '2026-12-23',
         ],
         TenantSequence::class => [
             'key' => 'ORD',
@@ -45,7 +75,11 @@ function tenantModelUpdates(string $modelClass): array
     return match ($modelClass) {
         Patient::class => ['full_name' => 'Changed'],
         Order::class => ['clinical_notes' => 'Changed'],
+        OrderItem::class => ['test_name' => 'Changed'],
+        Sample::class => ['rejection_reason' => 'Changed'],
+        Result::class => ['value' => 'Changed'],
         Invoice::class => ['void_reason' => 'Changed'],
+        Payment::class => ['note' => 'Changed'],
         TenantSequence::class => ['next_number' => 5],
     };
 }
@@ -53,7 +87,11 @@ function tenantModelUpdates(string $modelClass): array
 dataset('tenant owned models', [
     'patient' => [Patient::class],
     'order' => [Order::class],
+    'order item' => [OrderItem::class],
+    'sample' => [Sample::class],
+    'result' => [Result::class],
     'invoice' => [Invoice::class],
+    'payment' => [Payment::class],
     'tenant sequence' => [TenantSequence::class],
 ]);
 
@@ -260,7 +298,13 @@ test('records cannot reference a parent record owned by another tenant', functio
     expect(TenantContext::run($tenantA, fn () => $modelClass::query()->count()))->toBe(0);
 })->with([
     'order with another tenant\'s patient' => [Order::class, Patient::class, 'patient_id'],
+    'order item with another tenant\'s order' => [OrderItem::class, Order::class, 'order_id'],
+    'order item with another tenant\'s sample' => [OrderItem::class, Sample::class, 'sample_id'],
+    'sample with another tenant\'s order' => [Sample::class, Order::class, 'order_id'],
+    'result with another tenant\'s order item' => [Result::class, OrderItem::class, 'order_item_id'],
+    'result with another tenant\'s component' => [Result::class, LabTestComponent::class, 'lab_test_component_id'],
     'invoice with another tenant\'s order' => [Invoice::class, Order::class, 'order_id'],
+    'payment with another tenant\'s invoice' => [Payment::class, Invoice::class, 'invoice_id'],
 ]);
 
 test('platform admin access to tenant data is explicit through TenantContext::run', function () {

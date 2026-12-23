@@ -2,12 +2,14 @@
 
 namespace App\Models;
 
+use App\Enums\InvoiceStatus;
 use App\Models\Concerns\BelongsToTenant;
 use Database\Factories\InvoiceFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
 
 /**
@@ -22,7 +24,7 @@ use Illuminate\Support\Carbon;
  * @property int $total_minor
  * @property int $paid_minor
  * @property int $balance_minor
- * @property string $status
+ * @property InvoiceStatus $status
  * @property string|null $void_reason
  * @property int|null $voided_by
  * @property Carbon|null $voided_at
@@ -65,6 +67,7 @@ class Invoice extends Model
             'total_minor' => 'integer',
             'paid_minor' => 'integer',
             'balance_minor' => 'integer',
+            'status' => InvoiceStatus::class,
             'voided_at' => 'datetime',
         ];
     }
@@ -91,5 +94,13 @@ class Invoice extends Model
     public function voider(): BelongsTo
     {
         return $this->belongsTo(User::class, 'voided_by');
+    }
+
+    /**
+     * @return HasMany<Payment, $this>
+     */
+    public function payments(): HasMany
+    {
+        return $this->hasMany(Payment::class);
     }
 }
