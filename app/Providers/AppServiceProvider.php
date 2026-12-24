@@ -18,13 +18,16 @@ use App\Models\Tenant;
 use App\Models\TenantSequence;
 use App\Models\TestCategory;
 use App\Models\User;
+use App\Support\Reports\ReportBranding;
 use App\Support\Tenancy\TenantContext;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
+use Illuminate\View\View as BladeView;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -43,6 +46,17 @@ class AppServiceProvider extends ServiceProvider
     {
         $this->configureDefaults();
         $this->configureMorphMap();
+        $this->configureReportViews();
+    }
+
+    /**
+     * Share the active laboratory's branding with every report Blade view.
+     */
+    protected function configureReportViews(): void
+    {
+        View::composer('reports.*', static function (BladeView $view): void {
+            $view->with('reportBranding', ReportBranding::forActiveTenant());
+        });
     }
 
     /**

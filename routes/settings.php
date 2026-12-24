@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Settings\LaboratoryProfileController;
 use App\Http\Controllers\Settings\ProfileController;
 use App\Http\Controllers\Settings\SecurityController;
 use Illuminate\Auth\Middleware\RequirePassword;
@@ -24,4 +25,12 @@ Route::middleware(['auth', 'verified'])->group(function () {
         ->name('user-password.update');
 
     Route::inertia('settings/appearance', 'settings/appearance')->name('appearance.edit');
+
+    Route::get('settings/lab', [LaboratoryProfileController::class, 'edit'])
+        ->middleware('permission:lab.settings.manage')
+        ->name('lab.edit');
+
+    Route::patch('settings/lab', [LaboratoryProfileController::class, 'update'])
+        ->middleware('permission:lab.settings.manage')
+        ->name('lab.update');
 });
