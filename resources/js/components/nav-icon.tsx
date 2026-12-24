@@ -1,4 +1,5 @@
 import {
+    BookOpen,
     ClipboardCheck,
     ClipboardList,
     FlaskConical,
@@ -17,6 +18,7 @@ const navIcons: Record<NavIconName, LucideIcon> = {
     samples: TestTube,
     worklist: FlaskConical,
     reviews: ClipboardCheck,
+    catalog: BookOpen,
     team: Users,
 };
 

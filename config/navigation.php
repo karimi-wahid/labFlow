@@ -60,6 +60,14 @@ return [
             'requires_multi_user' => false,
         ],
         [
+            'key' => 'catalog',
+            'title' => 'Catalog',
+            'route' => 'catalog.categories.index',
+            'icon' => 'catalog',
+            'permission' => Permission::CatalogManage->value,
+            'requires_multi_user' => false,
+        ],
+        [
             'key' => 'team',
             'title' => 'Team',
             'route' => 'team.index',

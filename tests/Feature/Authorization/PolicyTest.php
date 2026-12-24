@@ -5,6 +5,7 @@ use App\Models\Invoice;
 use App\Models\Order;
 use App\Models\Patient;
 use App\Models\Tenant;
+use App\Models\TestCategory;
 use App\Models\User;
 use App\Support\Tenancy\TenantContext;
 use Illuminate\Support\Facades\Gate;
@@ -17,6 +18,35 @@ function userInTenant(Tenant $tenant, UserRole $role, bool $isOwner = false): Us
         'is_owner' => $isOwner,
     ]);
 }
+
+test('test category policy maps abilities to permissions', function (UserRole $role, bool $canManage) {
+    $tenant = Tenant::factory()->forRole($role)->create();
+    $user = userInTenant($tenant, $role);
+    $category = TenantContext::run($tenant, fn () => TestCategory::factory()->create());
+
+    expect(Gate::forUser($user)->allows('viewAny', TestCategory::class))->toBe($canManage)
+        ->and(Gate::forUser($user)->allows('view', $category))->toBe($canManage)
+        ->and(Gate::forUser($user)->allows('create', TestCategory::class))->toBe($canManage)
+        ->and(Gate::forUser($user)->allows('update', $category))->toBe($canManage)
+        ->and(Gate::forUser($user)->allows('delete', $category))->toBe($canManage);
+})->with([
+    'owner' => [UserRole::Owner, true],
+    'doctor' => [UserRole::Doctor, false],
+    'receptionist' => [UserRole::Receptionist, false],
+    'lab technician' => [UserRole::LabTechnician, true],
+    'manager' => [UserRole::Manager, true],
+]);
+
+test('test category policy denies records owned by another tenant', function () {
+    $tenantA = Tenant::factory()->forRole(UserRole::Manager)->create();
+    $tenantB = Tenant::factory()->create();
+    $manager = userInTenant($tenantA, UserRole::Manager);
+    $category = TenantContext::run($tenantB, fn () => TestCategory::factory()->create());
+
+    expect(Gate::forUser($manager)->allows('view', $category))->toBeFalse()
+        ->and(Gate::forUser($manager)->allows('update', $category))->toBeFalse()
+        ->and(Gate::forUser($manager)->allows('delete', $category))->toBeFalse();
+});
 
 test('patient policy maps abilities to permissions', function (UserRole $role, bool $canView, bool $canCreate, bool $canUpdate) {
     $tenant = Tenant::factory()->forRole($role)->create();
@@ -94,18 +124,27 @@ test('the owner flag extends invoice oversight abilities without granting clinic
     $tenant = Tenant::factory()->create();
     $doctorOwner = userInTenant($tenant, UserRole::Doctor, isOwner: true);
     $invoice = TenantContext::run($tenant, fn () => Invoice::factory()->create());
+    $category = TenantContext::run($tenant, fn () => TestCategory::factory()->create());
 
     expect(Gate::forUser($doctorOwner)->allows('discount', $invoice))->toBeTrue()
         ->and(Gate::forUser($doctorOwner)->allows('void', $invoice))->toBeTrue()
         ->and(Gate::forUser($doctorOwner)->allows('recordPayment', $invoice))->toBeTrue()
+        ->and(Gate::forUser($doctorOwner)->allows('viewAny', TestCategory::class))->toBeTrue()
+        ->and(Gate::forUser($doctorOwner)->allows('update', $category))->toBeTrue()
         ->and($doctorOwner->hasPermission('results.enter'))->toBeFalse();
 });
 
 test('platform admins have no tenant policy access', function () {
     $tenant = Tenant::factory()->create();
     $patient = TenantContext::run($tenant, fn () => Patient::factory()->create());
+    $category = TenantContext::run($tenant, fn () => TestCategory::factory()->create());
     $admin = User::factory()->platformAdmin()->create();
 
     expect(Gate::forUser($admin)->allows('viewAny', Patient::class))->toBeFalse()
-        ->and(Gate::forUser($admin)->allows('view', $patient))->toBeFalse();
+        ->and(Gate::forUser($admin)->allows('view', $patient))->toBeFalse()
+        ->and(Gate::forUser($admin)->allows('viewAny', TestCategory::class))->toBeFalse()
+        ->and(Gate::forUser($admin)->allows('create', TestCategory::class))->toBeFalse()
+        ->and(Gate::forUser($admin)->allows('view', $category))->toBeFalse()
+        ->and(Gate::forUser($admin)->allows('update', $category))->toBeFalse()
+        ->and(Gate::forUser($admin)->allows('delete', $category))->toBeFalse();
 });

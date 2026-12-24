@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Catalog\TestCategoryController;
 use App\Http\Controllers\DashboardController;
 use Illuminate\Support\Facades\Route;
 
@@ -31,6 +32,12 @@ Route::middleware(['auth', 'verified'])->group(function () {
         'title' => 'Lab Worklist',
         'description' => 'Result entry is coming in a later release.',
     ])->middleware('permission:results.enter')->name('lab.worklist');
+
+    Route::resource('catalog/categories', TestCategoryController::class)
+        ->except(['show'])
+        ->parameters(['categories' => 'category'])
+        ->names('catalog.categories')
+        ->middleware('permission:catalog.manage');
 
     Route::inertia('reviews', 'placeholder', [
         'title' => 'Reviews',

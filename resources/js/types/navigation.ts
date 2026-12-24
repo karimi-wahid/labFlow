@@ -16,6 +16,7 @@ export type NavIconName =
     | 'samples'
     | 'worklist'
     | 'reviews'
+    | 'catalog'
     | 'team';
 
 /**

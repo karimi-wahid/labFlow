@@ -1,4 +1,5 @@
 export type * from './auth';
+export type * from './catalog';
 export type * from './counters';
 export type * from './flash';
 export type * from './navigation';

@@ -31,7 +31,7 @@ test('navigation is filtered by permission and plan for each role', function (Us
     'solo owner' => [
         UserRole::Owner,
         true,
-        ['dashboard', 'patients', 'orders', 'samples', 'lab-worklist', 'reviews'],
+        ['dashboard', 'patients', 'orders', 'samples', 'lab-worklist', 'reviews', 'catalog'],
     ],
     'doctor' => [
         UserRole::Doctor,
@@ -46,12 +46,12 @@ test('navigation is filtered by permission and plan for each role', function (Us
     'lab technician' => [
         UserRole::LabTechnician,
         false,
-        ['dashboard', 'patients', 'orders', 'samples', 'lab-worklist', 'reviews'],
+        ['dashboard', 'patients', 'orders', 'samples', 'lab-worklist', 'reviews', 'catalog'],
     ],
     'manager' => [
         UserRole::Manager,
         false,
-        ['dashboard', 'patients', 'orders', 'team'],
+        ['dashboard', 'patients', 'orders', 'catalog', 'team'],
     ],
 ]);
 
@@ -71,6 +71,7 @@ test('a multi-user owner sees the team item allowed by the plan', function () {
                 'orders',
                 'samples',
                 'reviews',
+                'catalog',
                 'team',
             ])
         );
@@ -127,7 +128,7 @@ test('platform admins are forbidden from tenant-only shell routes', function () 
 
     $this->actingAs($admin);
 
-    foreach (['plan', 'patients.index', 'orders.index', 'samples.index', 'lab.worklist', 'reviews.index', 'team.index'] as $routeName) {
+    foreach (['plan', 'patients.index', 'orders.index', 'samples.index', 'lab.worklist', 'catalog.categories.index', 'reviews.index', 'team.index'] as $routeName) {
         $this->get(route($routeName))->assertForbidden();
     }
 });

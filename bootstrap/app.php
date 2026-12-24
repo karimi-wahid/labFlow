@@ -37,6 +37,11 @@ return Application::configure(basePath: dirname(__DIR__))
             SubstituteBindings::class,
             ResolveTenant::class,
         );
+
+        $middleware->prependToPriorityList(
+            SubstituteBindings::class,
+            EnsureUserHasPermission::class,
+        );
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(
