@@ -128,7 +128,7 @@ test('platform admins are forbidden from tenant-only shell routes', function () 
 
     $this->actingAs($admin);
 
-    foreach (['plan', 'patients.index', 'orders.index', 'samples.index', 'lab.worklist', 'catalog.categories.index', 'reviews.index', 'team.index'] as $routeName) {
+    foreach (['plan', 'patients.index', 'orders.index', 'samples.index', 'lab.worklist', 'catalog.categories.index', 'catalog.tests.index', 'reviews.index', 'team.index'] as $routeName) {
         $this->get(route($routeName))->assertForbidden();
     }
 });

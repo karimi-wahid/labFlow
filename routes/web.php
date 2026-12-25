@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Catalog\LabTestController;
 use App\Http\Controllers\Catalog\TestCategoryController;
 use App\Http\Controllers\DashboardController;
 use Illuminate\Support\Facades\Route;
@@ -37,6 +38,20 @@ Route::middleware(['auth', 'verified'])->group(function () {
         ->except(['show'])
         ->parameters(['categories' => 'category'])
         ->names('catalog.categories')
+        ->middleware('permission:catalog.manage');
+
+    Route::resource('catalog/tests', LabTestController::class)
+        ->except(['show', 'destroy'])
+        ->parameters(['tests' => 'test'])
+        ->names('catalog.tests')
+        ->middleware('permission:catalog.manage');
+
+    Route::patch('catalog/tests/{test}/deactivate', [LabTestController::class, 'deactivate'])
+        ->name('catalog.tests.deactivate')
+        ->middleware('permission:catalog.manage');
+
+    Route::patch('catalog/tests/{test}/activate', [LabTestController::class, 'activate'])
+        ->name('catalog.tests.activate')
         ->middleware('permission:catalog.manage');
 
     Route::inertia('reviews', 'placeholder', [

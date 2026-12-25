@@ -3,6 +3,7 @@
 use App\Exceptions\Tenancy\CrossTenantWriteException;
 use App\Exceptions\Tenancy\TenantNotResolvedException;
 use App\Models\AuditLog;
+use App\Models\LabTest;
 use App\Models\Patient;
 use App\Models\Tenant;
 use App\Models\User;
@@ -230,6 +231,22 @@ test('audit logger records old and new values of the last save', function () {
         'reason' => 'Typo',
         'old' => ['phone' => '0700000000'],
         'new' => ['phone' => '0711111111'],
+    ]);
+});
+
+test('audit logger records old and new values with matching cast types', function () {
+    $tenant = Tenant::factory()->create();
+
+    $log = TenantContext::run($tenant, function () {
+        $labTest = LabTest::factory()->create(['is_active' => true]);
+        $labTest->update(['is_active' => false]);
+
+        return app(AuditLogger::class)->logChanges('catalog.test.updated', $labTest);
+    });
+
+    expect($log?->properties)->toBe([
+        'old' => ['is_active' => true],
+        'new' => ['is_active' => false],
     ]);
 });
 

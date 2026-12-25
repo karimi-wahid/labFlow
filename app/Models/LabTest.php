@@ -6,6 +6,7 @@ use App\Enums\SampleType;
 use App\Models\Concerns\BelongsToTenant;
 use Database\Factories\LabTestFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -44,6 +45,16 @@ class LabTest extends Model
     use BelongsToTenant, HasFactory;
 
     /**
+     * Longest code accepted for a catalog test; codes appear on labels and reports.
+     */
+    public const int MAX_CODE_LENGTH = 32;
+
+    /**
+     * Highest catalog price accepted, in minor units (AFN 10,000,000).
+     */
+    public const int MAX_PRICE_MINOR = 1_000_000_000;
+
+    /**
      * Get the attributes that should be cast.
      *
      * @return array<string, string>
@@ -73,5 +84,19 @@ class LabTest extends Model
     public function components(): HasMany
     {
         return $this->hasMany(LabTestComponent::class);
+    }
+
+    /**
+     * Limit the query to tests that may be added to new orders.
+     *
+     * Inactive tests remain in place for historical orders, which snapshot the
+     * test code, name, and price when the order is created.
+     *
+     * @param  Builder<LabTest>  $query
+     * @return Builder<LabTest>
+     */
+    public function scopeActive(Builder $query): Builder
+    {
+        return $query->where('is_active', true);
     }
 }

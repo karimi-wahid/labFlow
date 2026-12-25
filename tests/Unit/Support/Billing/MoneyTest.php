@@ -19,6 +19,20 @@ test('formats integer minor units as AFN amounts', function (int $minor, string 
     'minimum integer amount' => [PHP_INT_MIN, '-AFN 92,233,720,368,547,758.08'],
 ]);
 
+test('renders minor units as plain major-unit input amounts that round-trip', function (int $minor, string $expected) {
+    expect(Money::toMajorString($minor))->toBe($expected)
+        ->and(Money::toMinor($expected))->toBe($minor);
+})->with([
+    'zero' => [0, '0'],
+    'one pul' => [1, '0.01'],
+    'whole amount without grouping' => [125_000, '1250'],
+    'fractional amount' => [125_050, '1250.50'],
+    'single decimal digit' => [125_005, '1250.05'],
+    'negative fractional amount' => [-125_050, '-1250.50'],
+    'negative small amount' => [-5, '-0.05'],
+    'maximum integer amount' => [PHP_INT_MAX, '92233720368547758.07'],
+]);
+
 test('calculates percentage discounts with half-up rounding', function (int $minor, int $percentage, int $expected) {
     expect(Money::percentageOf($minor, $percentage))->toBe($expected);
 })->with([

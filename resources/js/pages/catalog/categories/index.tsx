@@ -1,5 +1,6 @@
 import { Form, Head, Link } from '@inertiajs/react';
-import { Pencil, Plus, Trash2 } from 'lucide-react';
+import { MoreHorizontal, Pencil, Plus, Trash2 } from 'lucide-react';
+import { useState } from 'react';
 import TestCategoryController from '@/actions/App/Http/Controllers/Catalog/TestCategoryController';
 import InputError from '@/components/input-error';
 import { Badge } from '@/components/ui/badge';
@@ -19,32 +20,37 @@ import {
     DialogFooter,
     DialogHeader,
     DialogTitle,
-    DialogTrigger,
 } from '@/components/ui/dialog';
+import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { create, edit, index } from '@/routes/catalog/categories';
+import { index as testsIndex } from '@/routes/catalog/tests';
 import type { TestCategory } from '@/types';
 
 type Props = {
     categories: TestCategory[];
 };
 
-function DeleteCategoryDialog({ category }: { category: TestCategory }) {
+type DeleteCategoryDialogProps = {
+    category: TestCategory;
+    open: boolean;
+    onOpenChange: (open: boolean) => void;
+};
+
+function DeleteCategoryDialog({
+    category,
+    open,
+    onOpenChange,
+}: DeleteCategoryDialogProps) {
     const hasTests = category.tests_count > 0;
     const testsLabel = category.tests_count === 1 ? 'test' : 'tests';
 
     return (
-        <Dialog>
-            <DialogTrigger asChild>
-                <Button
-                    variant="outline"
-                    size="sm"
-                    data-test={`delete-category-${category.id}`}
-                >
-                    <Trash2 />
-                    Delete
-                </Button>
-            </DialogTrigger>
-
+        <Dialog open={open} onOpenChange={onOpenChange}>
             <DialogContent>
                 <DialogHeader>
                     <DialogTitle>Delete category</DialogTitle>
@@ -86,6 +92,56 @@ function DeleteCategoryDialog({ category }: { category: TestCategory }) {
     );
 }
 
+function CategoryActionsMenu({ category }: { category: TestCategory }) {
+    const [deleteOpen, setDeleteOpen] = useState(false);
+
+    return (
+        <>
+            <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                    <Button
+                        variant="ghost"
+                        size="icon"
+                        className="size-8"
+                        aria-label={`Actions for ${category.name}`}
+                        data-test={`category-actions-${category.id}`}
+                    >
+                        <MoreHorizontal />
+                    </Button>
+                </DropdownMenuTrigger>
+
+                <DropdownMenuContent align="end" className="w-40">
+                    <DropdownMenuItem asChild>
+                        <Link
+                            href={edit(category.id)}
+                            className="cursor-pointer"
+                            data-test={`edit-category-${category.id}`}
+                        >
+                            <Pencil />
+                            Edit
+                        </Link>
+                    </DropdownMenuItem>
+
+                    <DropdownMenuItem
+                        variant="destructive"
+                        onSelect={() => setDeleteOpen(true)}
+                        data-test={`delete-category-${category.id}`}
+                    >
+                        <Trash2 />
+                        Delete
+                    </DropdownMenuItem>
+                </DropdownMenuContent>
+            </DropdownMenu>
+
+            <DeleteCategoryDialog
+                category={category}
+                open={deleteOpen}
+                onOpenChange={setDeleteOpen}
+            />
+        </>
+    );
+}
+
 export default function TestCategoriesIndex({ categories }: Props) {
     return (
         <>
@@ -103,12 +159,21 @@ export default function TestCategoriesIndex({ categories }: Props) {
                         </p>
                     </header>
 
-                    <Button asChild>
-                        <Link href={create()} data-test="new-category-button">
-                            <Plus />
-                            New category
-                        </Link>
-                    </Button>
+                    <div className="flex flex-wrap items-center gap-2">
+                        <Button variant="outline" asChild>
+                            <Link href={testsIndex()}>Manage tests</Link>
+                        </Button>
+
+                        <Button asChild>
+                            <Link
+                                href={create()}
+                                data-test="new-category-button"
+                            >
+                                <Plus />
+                                New category
+                            </Link>
+                        </Button>
+                    </div>
                 </div>
 
                 <Card>
@@ -185,24 +250,8 @@ export default function TestCategoriesIndex({ categories }: Props) {
                                                     </Badge>
                                                 </td>
                                                 <td className="py-3">
-                                                    <div className="flex justify-end gap-2">
-                                                        <Button
-                                                            variant="outline"
-                                                            size="sm"
-                                                            asChild
-                                                        >
-                                                            <Link
-                                                                href={edit(
-                                                                    category.id,
-                                                                )}
-                                                                data-test={`edit-category-${category.id}`}
-                                                            >
-                                                                <Pencil />
-                                                                Edit
-                                                            </Link>
-                                                        </Button>
-
-                                                        <DeleteCategoryDialog
+                                                    <div className="flex justify-end">
+                                                        <CategoryActionsMenu
                                                             category={category}
                                                         />
                                                     </div>

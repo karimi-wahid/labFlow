@@ -35,6 +35,24 @@ class Money
     }
 
     /**
+     * Render integer minor units as a plain major-unit amount for form inputs.
+     *
+     * The result has no currency or grouping and round-trips through
+     * `toMinor()`: whole amounts omit decimals, fractional amounts show two.
+     */
+    public static function toMajorString(int $minor): string
+    {
+        $whole = abs(intdiv($minor, self::MINOR_UNITS_PER_MAJOR));
+        $fraction = abs($minor % self::MINOR_UNITS_PER_MAJOR);
+
+        $amount = $fraction === 0
+            ? (string) $whole
+            : sprintf('%d.%02d', $whole, $fraction);
+
+        return $minor < 0 ? '-'.$amount : $amount;
+    }
+
+    /**
      * Calculate a percentage of a non-negative minor-unit amount, rounded half-up.
      */
     public static function percentageOf(int $minor, int $percentage): int

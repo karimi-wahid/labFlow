@@ -107,6 +107,8 @@ class AuditLogger
 
         $old = Arr::only($subject->getPrevious(), array_keys($new));
         $hidden = $subject->getHidden();
+        $old = $this->castAttributeValues($subject, $old);
+        $new = $this->castAttributeValues($subject, $new);
 
         return $this->log(
             $event,
@@ -120,6 +122,33 @@ class AuditLogger
             $actor,
             $ip,
         );
+    }
+
+    /**
+     * Present stored attribute values using the subject's casts so old and new
+     * audit values share the same types.
+     *
+     * @param  array<string, mixed>  $values
+     * @return array<string, mixed>
+     */
+    private function castAttributeValues(Model $subject, array $values): array
+    {
+        if ($values === []) {
+            return [];
+        }
+
+        $model = $subject->newInstance([], exists: true);
+        $model->setRawAttributes($values, sync: true);
+
+        $cast = [];
+
+        foreach ($values as $key => $value) {
+            $cast[$key] = $subject->hasCast($key)
+                ? $model->getAttribute($key)
+                : $value;
+        }
+
+        return $cast;
     }
 
     private function normalizeEvent(string $event): string
