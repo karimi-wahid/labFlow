@@ -282,7 +282,7 @@ test('registration rolls back the laboratory, owner and partial catalog when onb
         {
             public function __construct() {}
 
-            public function handle(Tenant $tenant): void
+            public function handle(Tenant $tenant, ?User $actor = null): array
             {
                 TenantContext::run($tenant, function (): void {
                     TestCategory::factory()->create(['name' => 'Partially Seeded']);

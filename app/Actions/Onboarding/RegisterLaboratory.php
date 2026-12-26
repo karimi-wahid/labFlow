@@ -63,7 +63,7 @@ class RegisterLaboratory
                 $user->is_active = true;
                 $user->save();
 
-                $this->applyStarterCatalog->handle($tenant);
+                $this->applyStarterCatalog->handle($tenant, $user);
                 $this->documentNumbers->createSequences($tenant);
 
                 return $user;

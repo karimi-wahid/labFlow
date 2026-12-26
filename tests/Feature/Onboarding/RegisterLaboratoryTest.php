@@ -4,6 +4,7 @@ use App\Actions\Catalog\ApplyStarterCatalog;
 use App\Actions\Onboarding\RegisterLaboratory;
 use App\Enums\UserRole;
 use App\Exceptions\Domain\PlanRoleNotAllowedException;
+use App\Models\AuditLog;
 use App\Models\LabTest;
 use App\Models\Plan;
 use App\Models\Tenant;
@@ -81,7 +82,12 @@ test('register laboratory action creates the tenant, owner and starter catalog',
             ]);
     });
 
-    expect(app(TenantContext::class)->hasTenant())->toBeFalse();
+    $auditLog = TenantContext::run($tenant, fn () => AuditLog::query()->sole());
+
+    expect($auditLog->event)->toBe('catalog.starter_catalog.applied')
+        ->and($auditLog->user_id)->toBe($user->id)
+        ->and($auditLog->properties['added_codes'])->toHaveCount(19)
+        ->and(app(TenantContext::class)->hasTenant())->toBeFalse();
 });
 
 test('register laboratory action rejects a role that is not allowed on the plan', function () {
@@ -156,7 +162,7 @@ test('register laboratory action rolls back everything when catalog seeding fail
         {
             public function __construct() {}
 
-            public function handle(Tenant $tenant): void
+            public function handle(Tenant $tenant, ?User $actor = null): array
             {
                 TenantContext::run($tenant, function (): void {
                     TestCategory::factory()->create(['name' => 'Partially Seeded']);

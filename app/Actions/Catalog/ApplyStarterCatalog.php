@@ -5,26 +5,40 @@ namespace App\Actions\Catalog;
 use App\Models\LabTest;
 use App\Models\Tenant;
 use App\Models\TestCategory;
+use App\Models\User;
+use App\Support\Audit\AuditLogger;
 use App\Support\Catalog\StarterCatalog;
 use App\Support\Tenancy\TenantContext;
 use Illuminate\Support\Facades\DB;
 
 class ApplyStarterCatalog
 {
-    public function __construct(private readonly StarterCatalog $starterCatalog) {}
+    public function __construct(
+        private readonly StarterCatalog $starterCatalog,
+        private readonly AuditLogger $auditLogger,
+    ) {}
 
     /**
      * Seed any missing starter categories, tests, components and reference ranges.
      *
      * Existing tests are left untouched so local edits survive; each missing test code
      * is added back in its starter category. A category is only looked up or created
-     * when one of its tests is missing, so renamed categories are not recreated.
+     * when one of its tests is missing, so renamed categories are not recreated, and
+     * it is matched regardless of letter case like the category form.
+     *
+     * The tenant row is locked first, so concurrent runs wait for each other and the
+     * later one adds nothing. When tests are added, one audit entry lists their codes.
+     *
+     * @return array<int, string> The codes of the tests that were added.
      */
-    public function handle(Tenant $tenant): void
+    public function handle(Tenant $tenant, ?User $actor = null): array
     {
-        TenantContext::run($tenant, function (): void {
-            DB::transaction(function (): void {
+        return TenantContext::run($tenant, function () use ($tenant, $actor): array {
+            return DB::transaction(function () use ($tenant, $actor): array {
+                Tenant::query()->lockForUpdate()->findOrFail($tenant->id);
+
                 $existingCodes = LabTest::query()->pluck('code')->flip();
+                $addedCodes = [];
 
                 foreach ($this->starterCatalog->categories() as $categoryIndex => $categoryData) {
                     $missingTests = array_filter(
@@ -36,16 +50,16 @@ class ApplyStarterCatalog
                         continue;
                     }
 
-                    $category = TestCategory::query()->firstOrCreate(
-                        ['name' => $categoryData['name']],
-                        [
+                    $category = TestCategory::query()
+                        ->whereRaw('LOWER(name) = ?', [mb_strtolower($categoryData['name'])])
+                        ->first()
+                        ?? TestCategory::query()->create([
+                            'name' => $categoryData['name'],
                             'sort_order' => $categoryIndex + 1,
                             'is_active' => true,
-                        ],
-                    );
+                        ]);
 
                     foreach ($missingTests as $testIndex => $testData) {
-
                         $labTest = LabTest::query()->create([
                             'test_category_id' => $category->id,
                             'code' => $testData['code'],
@@ -59,6 +73,7 @@ class ApplyStarterCatalog
                         ]);
 
                         $existingCodes->put($testData['code'], $testIndex);
+                        $addedCodes[] = $labTest->code;
 
                         foreach ($testData['components'] as $componentIndex => $componentData) {
                             $component = $labTest->components()->create([
@@ -84,6 +99,18 @@ class ApplyStarterCatalog
                         }
                     }
                 }
+
+                if ($addedCodes !== []) {
+                    $this->auditLogger->log(
+                        'catalog.starter_catalog.applied',
+                        null,
+                        'Starter catalog applied.',
+                        ['added_codes' => $addedCodes],
+                        $actor,
+                    );
+                }
+
+                return $addedCodes;
             });
         });
     }

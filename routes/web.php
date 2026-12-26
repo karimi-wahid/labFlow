@@ -55,6 +55,10 @@ Route::middleware(['auth', 'verified'])->group(function () {
         ->name('catalog.tests.activate')
         ->middleware('permission:catalog.manage');
 
+    Route::post('catalog/tests/starter-catalog', [LabTestController::class, 'applyStarterCatalog'])
+        ->name('catalog.tests.starter-catalog')
+        ->middleware('permission:lab.settings.manage');
+
     Route::resource('catalog/tests/{test}/components', LabTestComponentController::class)
         ->except(['show'])
         ->parameters(['components' => 'component'])

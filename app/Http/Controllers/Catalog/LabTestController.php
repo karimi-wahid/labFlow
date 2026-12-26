@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Catalog;
 
+use App\Actions\Catalog\ApplyStarterCatalog;
 use App\Actions\Catalog\CreateLabTest;
 use App\Actions\Catalog\UpdateLabTest;
 use App\Enums\SampleType;
@@ -9,8 +10,11 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Catalog\StoreLabTestRequest;
 use App\Http\Requests\Catalog\UpdateLabTestRequest;
 use App\Models\LabTest;
+use App\Models\Tenant;
 use App\Models\TestCategory;
+use App\Models\User;
 use App\Support\Catalog\LabTestPayload;
+use App\Support\Tenancy\TenantContext;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -64,6 +68,7 @@ class LabTestController extends Controller
                 'category' => $categoryId === null ? '' : (string) $categoryId,
                 'status' => $status,
             ],
+            'has_tests' => LabTest::query()->exists(),
         ]);
     }
 
@@ -151,6 +156,47 @@ class LabTestController extends Controller
         $updateLabTest->activate($test);
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Test reactivated.')]);
+
+        return to_route('catalog.tests.index');
+    }
+
+    /**
+     * Load the starter catalog into the active tenant's empty catalog.
+     *
+     * Onboarding and the seeders apply it through the action directly; this
+     * screen action only runs while the laboratory has no tests at all.
+     */
+    public function applyStarterCatalog(
+        Request $request,
+        TenantContext $tenantContext,
+        ApplyStarterCatalog $applyStarterCatalog,
+    ): RedirectResponse {
+        Gate::authorize('create', LabTest::class);
+
+        $tenant = $tenantContext->tenant();
+
+        if (! $tenant instanceof Tenant) {
+            abort(403);
+        }
+
+        if (LabTest::query()->exists()) {
+            Inertia::flash('toast', [
+                'type' => 'error',
+                'message' => __('The starter catalog can only be loaded into an empty catalog.'),
+            ]);
+
+            return to_route('catalog.tests.index');
+        }
+
+        $user = $request->user();
+        $addedCodes = $applyStarterCatalog->handle($tenant, $user instanceof User ? $user : null);
+
+        Inertia::flash('toast', [
+            'type' => 'success',
+            'message' => $addedCodes === []
+                ? __('Every starter test is already in the catalog.')
+                : trans_choice('Added :count test from the starter catalog.|Added :count tests from the starter catalog.', count($addedCodes)),
+        ]);
 
         return to_route('catalog.tests.index');
     }

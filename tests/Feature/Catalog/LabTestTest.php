@@ -1042,6 +1042,10 @@ test('roles without catalog permission cannot access test routes', function (Use
         ->patch(route('catalog.tests.activate', $test))
         ->assertForbidden();
 
+    $this->actingAs($user)
+        ->post(route('catalog.tests.starter-catalog'))
+        ->assertForbidden();
+
     TenantContext::run($tenant, function () use ($test): void {
         $unchanged = $test->fresh();
 
@@ -1092,6 +1096,10 @@ test('platform administrators are forbidden from test routes', function () {
         ->patch(route('catalog.tests.activate', $test))
         ->assertForbidden();
 
+    $this->actingAs($admin)
+        ->post(route('catalog.tests.starter-catalog'))
+        ->assertForbidden();
+
     TenantContext::run($tenant, function () use ($test): void {
         $unchanged = $test->fresh();
 
@@ -1121,6 +1129,7 @@ test('guests are redirected to login from test routes', function () {
     ]))->assertRedirect(route('login'));
     $this->patch(route('catalog.tests.deactivate', $test))->assertRedirect(route('login'));
     $this->patch(route('catalog.tests.activate', $test))->assertRedirect(route('login'));
+    $this->post(route('catalog.tests.starter-catalog'))->assertRedirect(route('login'));
 
     TenantContext::run($tenant, function () use ($test): void {
         $unchanged = $test->fresh();

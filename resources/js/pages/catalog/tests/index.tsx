@@ -1,5 +1,5 @@
-import { Head, Link, router } from '@inertiajs/react';
-import { Plus, Search, X } from 'lucide-react';
+import { Form, Head, Link, router } from '@inertiajs/react';
+import { Plus, Search, Sparkles, X } from 'lucide-react';
 import { useState } from 'react';
 import type { FormEvent } from 'react';
 import LabTestController from '@/actions/App/Http/Controllers/Catalog/LabTestController';
@@ -22,6 +22,7 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@/components/ui/select';
+import { usePermissions } from '@/hooks/use-permissions';
 import { index as categoriesIndex } from '@/routes/catalog/categories';
 import { create, index } from '@/routes/catalog/tests';
 import type {
@@ -35,6 +36,7 @@ type Props = {
     tests: Paginated<LabTest>;
     categories: CategoryOption[];
     filters: LabTestFilters;
+    has_tests: boolean;
 };
 
 type StatusFilter = 'all' | 'active' | 'inactive';
@@ -43,7 +45,15 @@ function paginationLabel(label: string): string {
     return label.replace('&laquo;', '«').replace('&raquo;', '»');
 }
 
-export default function LabTestsIndex({ tests, categories, filters }: Props) {
+export default function LabTestsIndex({
+    tests,
+    categories,
+    filters,
+    has_tests: hasTests,
+}: Props) {
+    const canLoadStarterCatalog = usePermissions().includes(
+        'lab.settings.manage',
+    );
     const [search, setSearch] = useState(filters.search);
     const [category, setCategory] = useState(
         filters.category === '' ? 'all' : filters.category,
@@ -259,7 +269,9 @@ export default function LabTestsIndex({ tests, categories, filters }: Props) {
                         <CardTitle>Tests</CardTitle>
                         <CardDescription>
                             {tests.total === 0
-                                ? 'No tests match this view.'
+                                ? hasTests
+                                    ? 'No tests match this view.'
+                                    : 'The catalog is empty.'
                                 : `${tests.total} ${
                                       tests.total === 1 ? 'test' : 'tests'
                                   } sorted for catalog browsing.`}
@@ -269,7 +281,46 @@ export default function LabTestsIndex({ tests, categories, filters }: Props) {
                     <CardContent>
                         {tests.data.length === 0 ? (
                             <div className="rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">
-                                {hasActiveFilters ? (
+                                {!hasTests ? (
+                                    <>
+                                        <p className="font-medium text-foreground">
+                                            No catalog tests yet
+                                        </p>
+                                        <p className="mt-1">
+                                            {canLoadStarterCatalog
+                                                ? 'Load a starter catalog of common tests with components and reference ranges, or add your first test manually.'
+                                                : 'Add your first test so it can be ordered and priced.'}
+                                        </p>
+                                        <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+                                            {canLoadStarterCatalog && (
+                                                <Form
+                                                    {...LabTestController.applyStarterCatalog.form()}
+                                                >
+                                                    {({ processing }) => (
+                                                        <Button
+                                                            type="submit"
+                                                            disabled={
+                                                                processing
+                                                            }
+                                                            data-test="starter-catalog-button"
+                                                        >
+                                                            <Sparkles />
+                                                            {processing
+                                                                ? 'Loading starter catalog...'
+                                                                : 'Load starter catalog'}
+                                                        </Button>
+                                                    )}
+                                                </Form>
+                                            )}
+
+                                            <Button variant="outline" asChild>
+                                                <Link href={create()}>
+                                                    Add test manually
+                                                </Link>
+                                            </Button>
+                                        </div>
+                                    </>
+                                ) : hasActiveFilters ? (
                                     <>
                                         <p className="font-medium text-foreground">
                                             No tests match these filters
@@ -290,11 +341,11 @@ export default function LabTestsIndex({ tests, categories, filters }: Props) {
                                 ) : (
                                     <>
                                         <p className="font-medium text-foreground">
-                                            No catalog tests yet
+                                            No tests match this view
                                         </p>
                                         <p className="mt-1">
-                                            Add your first test so it can be
-                                            ordered and priced.
+                                            Try another page or adjust your
+                                            filters.
                                         </p>
                                     </>
                                 )}

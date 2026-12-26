@@ -368,10 +368,10 @@ class StarterCatalog
                         components: [
                             $this->select('Color', ['Pale Yellow', 'Yellow', 'Dark Yellow', 'Red', 'Brown'], 'Pale Yellow', 'Pale Yellow to Yellow'),
                             $this->select('Appearance', ['Clear', 'Slightly Turbid', 'Turbid'], 'Clear', 'Clear'),
-                            $this->numeric('pH', null, [
+                            $this->numeric('pH', 'pH units', [
                                 $this->range(4.5, 8.0),
                             ]),
-                            $this->numeric('Specific Gravity', null, [
+                            $this->numeric('Specific Gravity', 'ratio', [
                                 $this->range(1.005, 1.03),
                             ]),
                             $this->select('Protein', ['Negative', 'Trace', '1+', '2+', '3+', '4+'], 'Negative', 'Negative'),
