@@ -71,4 +71,12 @@ class LabTestComponent extends Model
     {
         return $this->hasMany(ReferenceRange::class);
     }
+
+    /**
+     * @return HasMany<Result, $this>
+     */
+    public function results(): HasMany
+    {
+        return $this->hasMany(Result::class);
+    }
 }

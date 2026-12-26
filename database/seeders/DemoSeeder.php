@@ -26,6 +26,7 @@ use App\Models\Result;
 use App\Models\Sample;
 use App\Models\Tenant;
 use App\Models\User;
+use App\Support\Catalog\ReferenceRangeResolver;
 use App\Support\Numbering\DocumentNumberGenerator;
 use App\Support\Tenancy\TenantContext;
 use Carbon\CarbonInterface;
@@ -106,6 +107,7 @@ class DemoSeeder extends Seeder
     public function __construct(
         private readonly DocumentNumberGenerator $documentNumbers,
         private readonly ApplyStarterCatalog $applyStarterCatalog,
+        private readonly ReferenceRangeResolver $referenceRangeResolver,
     ) {}
 
     /**
@@ -468,9 +470,10 @@ class DemoSeeder extends Seeder
     private function seedResults(OrderItem $item, LabTest $test, Patient $patient, CarbonInterface $enteredAt, bool $withElevatedValue): void
     {
         $components = $test->components()->with('referenceRanges')->orderBy('sort_order')->orderBy('id')->get();
+        $ageMonths = $patient->age_years === null ? null : $patient->age_years * 12;
 
         foreach ($components as $component) {
-            $range = $this->rangeForPatient($component, $patient);
+            $range = $this->referenceRangeResolver->resolve($component, $patient->gender, $ageMonths);
             $elevate = $withElevatedValue
                 && $component->input_type === InputType::Numeric
                 && $range?->high !== null;
@@ -490,21 +493,6 @@ class DemoSeeder extends Seeder
                 'notes' => null,
             ], $enteredAt);
         }
-    }
-
-    /**
-     * Pick the range for the patient's gender and age, preferring a gender-specific range over "any".
-     */
-    private function rangeForPatient(LabTestComponent $component, Patient $patient): ?ReferenceRange
-    {
-        $ageMonths = $patient->age_years === null ? null : $patient->age_years * 12;
-
-        return $component->referenceRanges
-            ->filter(static fn (ReferenceRange $range): bool => in_array($range->gender, [$patient->gender, 'any'], true)
-                && ($ageMonths === null || $range->age_min_months === null || $ageMonths >= $range->age_min_months)
-                && ($ageMonths === null || $range->age_max_months === null || $ageMonths <= $range->age_max_months))
-            ->sortBy(static fn (ReferenceRange $range): int => $range->gender === 'any' ? 1 : 0)
-            ->first();
     }
 
     /**

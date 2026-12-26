@@ -42,6 +42,18 @@ class ReferenceRange extends Model
     use BelongsToTenant, HasFactory;
 
     /**
+     * Genders a reference range can target, with "any" acting as fallback.
+     *
+     * @var array<int, string>
+     */
+    public const array GENDERS = ['any', 'male', 'female'];
+
+    /**
+     * Oldest age accepted for an age band, in months (130 years).
+     */
+    public const int MAX_AGE_MONTHS = 1560;
+
+    /**
      * Get the attributes that should be cast.
      *
      * @return array<string, string>

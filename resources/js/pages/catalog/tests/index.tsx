@@ -1,16 +1,9 @@
 import { Head, Link, router } from '@inertiajs/react';
-import {
-    MoreHorizontal,
-    Pencil,
-    Plus,
-    Power,
-    RotateCcw,
-    Search,
-    X,
-} from 'lucide-react';
+import { Plus, Search, X } from 'lucide-react';
 import { useState } from 'react';
 import type { FormEvent } from 'react';
 import LabTestController from '@/actions/App/Http/Controllers/Catalog/LabTestController';
+import TestActionsMenu from '@/components/test-actions-menu';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -20,12 +13,6 @@ import {
     CardHeader,
     CardTitle,
 } from '@/components/ui/card';
-import {
-    DropdownMenu,
-    DropdownMenuContent,
-    DropdownMenuItem,
-    DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
@@ -36,7 +23,7 @@ import {
     SelectValue,
 } from '@/components/ui/select';
 import { index as categoriesIndex } from '@/routes/catalog/categories';
-import { create, edit, index } from '@/routes/catalog/tests';
+import { create, index } from '@/routes/catalog/tests';
 import type {
     CategoryOption,
     LabTest,
@@ -54,65 +41,6 @@ type StatusFilter = 'all' | 'active' | 'inactive';
 
 function paginationLabel(label: string): string {
     return label.replace('&laquo;', '«').replace('&raquo;', '»');
-}
-
-type TestActionsMenuProps = {
-    test: LabTest;
-    toggling: boolean;
-    onToggle: (test: LabTest) => void;
-};
-
-function TestActionsMenu({ test, toggling, onToggle }: TestActionsMenuProps) {
-    return (
-        <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-                <Button
-                    variant="ghost"
-                    size="icon"
-                    className="size-8"
-                    aria-label={`Actions for ${test.name}`}
-                    data-test={`test-actions-${test.id}`}
-                >
-                    <MoreHorizontal />
-                </Button>
-            </DropdownMenuTrigger>
-
-            <DropdownMenuContent align="end" className="w-40">
-                <DropdownMenuItem asChild>
-                    <Link
-                        href={edit(test.id)}
-                        className="cursor-pointer"
-                        data-test={`edit-test-${test.id}`}
-                    >
-                        <Pencil />
-                        Edit
-                    </Link>
-                </DropdownMenuItem>
-
-                <DropdownMenuItem
-                    disabled={toggling}
-                    onSelect={() => onToggle(test)}
-                    data-test={
-                        test.is_active
-                            ? `deactivate-test-${test.id}`
-                            : `activate-test-${test.id}`
-                    }
-                >
-                    {test.is_active ? (
-                        <>
-                            <Power />
-                            Deactivate
-                        </>
-                    ) : (
-                        <>
-                            <RotateCcw />
-                            Activate
-                        </>
-                    )}
-                </DropdownMenuItem>
-            </DropdownMenuContent>
-        </DropdownMenu>
-    );
 }
 
 export default function LabTestsIndex({ tests, categories, filters }: Props) {

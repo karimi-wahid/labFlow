@@ -26,6 +26,50 @@ export type SampleTypeOption = {
     label: string;
 };
 
+export type InputType = 'numeric' | 'text' | 'select';
+
+export type InputTypeOption = {
+    value: InputType;
+    label: string;
+};
+
+export type ReferenceRangeGender = 'any' | 'male' | 'female';
+
+export type GenderOption = {
+    value: ReferenceRangeGender;
+    label: string;
+};
+
+export type ReferenceRange = {
+    id: number;
+    gender: ReferenceRangeGender;
+    age_min_months: number | null;
+    age_max_months: number | null;
+    low: string | null;
+    high: string | null;
+    critical_low: string | null;
+    critical_high: string | null;
+    text_range: string | null;
+};
+
+export type LabTestComponent = {
+    id: number;
+    lab_test_id: number;
+    name: string;
+    unit: string | null;
+    input_type: InputType;
+    input_type_label: string;
+    options: string[] | null;
+    normal_value: string | null;
+    is_required: boolean;
+    sort_order: number;
+    reference_ranges: ReferenceRange[];
+};
+
+export type LabTestComponentListItem = LabTestComponent & {
+    results_count: number;
+};
+
 export type LabTest = {
     id: number;
     code: string;

@@ -10,7 +10,7 @@ use App\Http\Requests\Catalog\StoreLabTestRequest;
 use App\Http\Requests\Catalog\UpdateLabTestRequest;
 use App\Models\LabTest;
 use App\Models\TestCategory;
-use App\Support\Billing\Money;
+use App\Support\Catalog\LabTestPayload;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -54,7 +54,7 @@ class LabTestController extends Controller
             ->orderBy('code')
             ->paginate(15)
             ->withQueryString()
-            ->through(fn (LabTest $labTest): array => $this->testPayload($labTest));
+            ->through(LabTestPayload::from(...));
 
         return Inertia::render('catalog/tests/index', [
             'tests' => $tests,
@@ -102,7 +102,7 @@ class LabTestController extends Controller
         Gate::authorize('update', $test);
 
         return Inertia::render('catalog/tests/edit', [
-            'test' => $this->testPayload($test),
+            'test' => LabTestPayload::from($test),
             'categories' => $this->categoryOptions(),
             'sample_types' => $this->sampleTypeOptions(),
         ]);
@@ -153,46 +153,6 @@ class LabTestController extends Controller
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Test reactivated.')]);
 
         return to_route('catalog.tests.index');
-    }
-
-    /**
-     * @return array{
-     *     id: int,
-     *     code: string,
-     *     name: string,
-     *     test_category_id: int,
-     *     category_name: string|null,
-     *     sample_type: string,
-     *     sample_type_label: string,
-     *     method: string|null,
-     *     price_minor: int,
-     *     price: string,
-     *     price_formatted: string,
-     *     turnaround_hours: int|null,
-     *     is_active: bool,
-     *     sort_order: int,
-     * }
-     */
-    private function testPayload(LabTest $labTest): array
-    {
-        $category = $labTest->category;
-
-        return [
-            'id' => $labTest->id,
-            'code' => $labTest->code,
-            'name' => $labTest->name,
-            'test_category_id' => $labTest->test_category_id,
-            'category_name' => $category?->name,
-            'sample_type' => $labTest->sample_type->value,
-            'sample_type_label' => $labTest->sample_type->label(),
-            'method' => $labTest->method,
-            'price_minor' => $labTest->price_minor,
-            'price' => Money::toMajorString($labTest->price_minor),
-            'price_formatted' => Money::format($labTest->price_minor),
-            'turnaround_hours' => $labTest->turnaround_hours,
-            'is_active' => $labTest->is_active,
-            'sort_order' => $labTest->sort_order,
-        ];
     }
 
     /**

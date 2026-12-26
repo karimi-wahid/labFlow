@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Catalog\LabTestComponentController;
 use App\Http\Controllers\Catalog\LabTestController;
 use App\Http\Controllers\Catalog\TestCategoryController;
 use App\Http\Controllers\DashboardController;
@@ -53,6 +54,13 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::patch('catalog/tests/{test}/activate', [LabTestController::class, 'activate'])
         ->name('catalog.tests.activate')
         ->middleware('permission:catalog.manage');
+
+    Route::resource('catalog/tests/{test}/components', LabTestComponentController::class)
+        ->except(['show'])
+        ->parameters(['components' => 'component'])
+        ->names('catalog.tests.components')
+        ->middleware('permission:catalog.manage')
+        ->scoped();
 
     Route::inertia('reviews', 'placeholder', [
         'title' => 'Reviews',
