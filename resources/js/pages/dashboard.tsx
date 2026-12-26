@@ -1,4 +1,5 @@
 import { Deferred, Head, usePage } from '@inertiajs/react';
+import { CounterCards, CounterCardsSkeleton } from '@/components/counter-cards';
 import { PlaceholderPattern } from '@/components/ui/placeholder-pattern';
 import { Badge } from '@/components/ui/badge';
 import {
@@ -8,9 +9,7 @@ import {
     CardHeader,
     CardTitle,
 } from '@/components/ui/card';
-import { Skeleton } from '@/components/ui/skeleton';
 import { dashboard } from '@/routes';
-import type { DashboardCounters } from '@/types';
 
 type OnboardingItem = {
     key: string;
@@ -29,52 +28,6 @@ type OnboardingChecklist = {
 type Props = {
     onboarding: OnboardingChecklist | null;
 };
-
-const counterCards: Array<{ key: keyof DashboardCounters; label: string }> = [
-    { key: 'patients', label: 'Patients' },
-    { key: 'orders', label: 'Orders' },
-    { key: 'team', label: 'Team members' },
-];
-
-function CounterCardsSkeleton() {
-    return (
-        <div className="grid gap-4 md:grid-cols-3">
-            {counterCards.map((card) => (
-                <Card key={card.key}>
-                    <CardHeader>
-                        <Skeleton className="h-4 w-24" />
-                        <Skeleton className="h-8 w-16" />
-                    </CardHeader>
-                </Card>
-            ))}
-        </div>
-    );
-}
-
-function CounterCards({ counters }: { counters: DashboardCounters }) {
-    const visibleCards = counterCards.filter(
-        (card) => counters[card.key] !== undefined,
-    );
-
-    if (visibleCards.length === 0) {
-        return null;
-    }
-
-    return (
-        <div className="grid gap-4 md:grid-cols-3">
-            {visibleCards.map((card) => (
-                <Card key={card.key}>
-                    <CardHeader>
-                        <CardDescription>{card.label}</CardDescription>
-                        <CardTitle className="text-2xl tabular-nums">
-                            {counters[card.key]}
-                        </CardTitle>
-                    </CardHeader>
-                </Card>
-            ))}
-        </div>
-    );
-}
 
 export default function Dashboard({ onboarding }: Props) {
     const { counters } = usePage().props;

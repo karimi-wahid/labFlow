@@ -1,8 +1,6 @@
-import { Form, Head, Link } from '@inertiajs/react';
-import { MoreHorizontal, Pencil, Plus, Trash2 } from 'lucide-react';
-import { useState } from 'react';
-import TestCategoryController from '@/actions/App/Http/Controllers/Catalog/TestCategoryController';
-import InputError from '@/components/input-error';
+import { Head, Link } from '@inertiajs/react';
+import { Plus } from 'lucide-react';
+import CategoryActionsMenu from '@/components/category-actions-menu';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -12,135 +10,13 @@ import {
     CardHeader,
     CardTitle,
 } from '@/components/ui/card';
-import {
-    Dialog,
-    DialogClose,
-    DialogContent,
-    DialogDescription,
-    DialogFooter,
-    DialogHeader,
-    DialogTitle,
-} from '@/components/ui/dialog';
-import {
-    DropdownMenu,
-    DropdownMenuContent,
-    DropdownMenuItem,
-    DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
-import { create, edit, index } from '@/routes/catalog/categories';
+import { create, index } from '@/routes/catalog/categories';
 import { index as testsIndex } from '@/routes/catalog/tests';
 import type { TestCategory } from '@/types';
 
 type Props = {
     categories: TestCategory[];
 };
-
-type DeleteCategoryDialogProps = {
-    category: TestCategory;
-    open: boolean;
-    onOpenChange: (open: boolean) => void;
-};
-
-function DeleteCategoryDialog({
-    category,
-    open,
-    onOpenChange,
-}: DeleteCategoryDialogProps) {
-    const hasTests = category.tests_count > 0;
-    const testsLabel = category.tests_count === 1 ? 'test' : 'tests';
-
-    return (
-        <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent>
-                <DialogHeader>
-                    <DialogTitle>Delete category</DialogTitle>
-
-                    <DialogDescription>
-                        {hasTests
-                            ? `"${category.name}" still contains ${category.tests_count} ${testsLabel}. Move or delete those tests before deleting the category.`
-                            : `Are you sure you want to delete "${category.name}"? This action cannot be undone.`}
-                    </DialogDescription>
-                </DialogHeader>
-
-                <Form {...TestCategoryController.destroy.form(category.id)}>
-                    {({ processing, errors }) => (
-                        <>
-                            <InputError message={errors.category} />
-
-                            <DialogFooter className="gap-2">
-                                <DialogClose asChild>
-                                    <Button variant="secondary" type="button">
-                                        {hasTests ? 'Close' : 'Cancel'}
-                                    </Button>
-                                </DialogClose>
-
-                                <Button
-                                    variant="destructive"
-                                    disabled={processing || hasTests}
-                                    data-test={`confirm-delete-category-${category.id}`}
-                                >
-                                    {processing
-                                        ? 'Deleting...'
-                                        : 'Delete category'}
-                                </Button>
-                            </DialogFooter>
-                        </>
-                    )}
-                </Form>
-            </DialogContent>
-        </Dialog>
-    );
-}
-
-function CategoryActionsMenu({ category }: { category: TestCategory }) {
-    const [deleteOpen, setDeleteOpen] = useState(false);
-
-    return (
-        <>
-            <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                    <Button
-                        variant="ghost"
-                        size="icon"
-                        className="size-8"
-                        aria-label={`Actions for ${category.name}`}
-                        data-test={`category-actions-${category.id}`}
-                    >
-                        <MoreHorizontal />
-                    </Button>
-                </DropdownMenuTrigger>
-
-                <DropdownMenuContent align="end" className="w-40">
-                    <DropdownMenuItem asChild>
-                        <Link
-                            href={edit(category.id)}
-                            className="cursor-pointer"
-                            data-test={`edit-category-${category.id}`}
-                        >
-                            <Pencil />
-                            Edit
-                        </Link>
-                    </DropdownMenuItem>
-
-                    <DropdownMenuItem
-                        variant="destructive"
-                        onSelect={() => setDeleteOpen(true)}
-                        data-test={`delete-category-${category.id}`}
-                    >
-                        <Trash2 />
-                        Delete
-                    </DropdownMenuItem>
-                </DropdownMenuContent>
-            </DropdownMenu>
-
-            <DeleteCategoryDialog
-                category={category}
-                open={deleteOpen}
-                onOpenChange={setDeleteOpen}
-            />
-        </>
-    );
-}
 
 export default function TestCategoriesIndex({ categories }: Props) {
     return (
@@ -210,9 +86,6 @@ export default function TestCategoriesIndex({ categories }: Props) {
                                                 Name
                                             </th>
                                             <th className="py-2 pr-4 font-medium">
-                                                Sort order
-                                            </th>
-                                            <th className="py-2 pr-4 font-medium">
                                                 Tests
                                             </th>
                                             <th className="py-2 pr-4 font-medium">
@@ -229,9 +102,6 @@ export default function TestCategoriesIndex({ categories }: Props) {
                                             <tr key={category.id}>
                                                 <td className="py-3 pr-4 font-medium">
                                                     {category.name}
-                                                </td>
-                                                <td className="py-3 pr-4 tabular-nums">
-                                                    {category.sort_order}
                                                 </td>
                                                 <td className="py-3 pr-4 tabular-nums">
                                                     {category.tests_count}
