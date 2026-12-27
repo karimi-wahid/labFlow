@@ -36,3 +36,24 @@ test('normalizes valid Afghan and international phone numbers to E.164', functio
     'plus only' => ['+', null],
     'double zero only' => ['00', null],
 ]);
+
+test('builds a LIKE pattern for full and partial phone searches', function (string $search, ?string $expected) {
+    expect(PhoneNumber::searchPattern($search))->toBe($expected);
+})->with([
+    'partial local number' => ['0700999', '+93700999%'],
+    'local number with separators' => ['(070) 099-9', '+93700999%'],
+    'full local number' => ['070 099 9888', '+93700999888%'],
+    'partial international number' => ['+93 70 099', '+9370099%'],
+    'international trunk zero' => ['+93 (0) 79', '+9379%'],
+    'double zero prefix' => ['0093 70', '+9370%'],
+    'double zero with trunk zero' => ['0093 0 70', '+9370%'],
+    'other country' => ['+1 415', '+1415%'],
+    'bare digits' => ['999 888', '%999888%'],
+    'trunk zero only' => ['0', null],
+    'double zero only' => ['00', null],
+    'plus only' => ['+', null],
+    'leading zero after plus' => ['+0700', null],
+    'letters' => ['Ahmad', null],
+    'mixed letters and digits' => ['PAT-0001', null],
+    'empty' => ['', null],
+]);

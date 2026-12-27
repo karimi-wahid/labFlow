@@ -18,3 +18,19 @@ export type Patient = {
     notes: string | null;
     created_at: string | null;
 };
+
+export type PatientListItem = {
+    id: number;
+    patient_code: string;
+    full_name: string;
+    phone: string | null;
+    gender: PatientGender | null;
+    gender_label: string | null;
+    age_years: number | null;
+    last_visit_at: string | null;
+};
+
+export type PatientDirectoryFilters = {
+    search: string;
+    gender: '' | PatientGender;
+};

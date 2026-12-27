@@ -225,6 +225,18 @@ test('test catalog index filters by case-insensitive search and category', funct
         );
 });
 
+test('test catalog index ignores a malformed search', function () {
+    $user = labCatalogUser(UserRole::LabTechnician);
+
+    $this->actingAs($user)
+        ->get(route('catalog.tests.index').'?search[]=blood')
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('catalog/tests/index')
+            ->where('filters.search', '')
+        );
+});
+
 test('test catalog search treats LIKE wildcards and the escape character literally', function (string $search, string $expectedCode) {
     $user = labCatalogUser(UserRole::Manager);
     $tenant = $user->tenant;
@@ -625,7 +637,7 @@ test('test validation rejects invalid fields on create and update', function () 
         'code with a space' => [['code' => 'CBC 2'], ['code']],
         'code with a slash' => [['code' => 'CBC/ESR'], ['code']],
         'code starting with a dash' => [['code' => '-CBC'], ['code']],
-        'code with a non-ascii letter' => [['code' => 'CBÇ'], ['code']],
+        'code with a non-ascii letter' => [['code' => 'CBÃ‡'], ['code']],
         'non-string code' => [['code' => ['CBC']], ['code']],
         'empty name' => [['name' => ''], ['name']],
         'name too long' => [['name' => str_repeat('a', 256)], ['name']],

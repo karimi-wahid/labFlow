@@ -14,6 +14,7 @@ use App\Models\Tenant;
 use App\Models\TestCategory;
 use App\Models\User;
 use App\Support\Catalog\LabTestPayload;
+use App\Support\Search\TextSearch;
 use App\Support\Tenancy\TenantContext;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
@@ -31,7 +32,7 @@ class LabTestController extends Controller
     {
         Gate::authorize('viewAny', LabTest::class);
 
-        $search = trim((string) $request->string('search'));
+        $search = TextSearch::term($request);
         $categoryInput = $request->query('category');
         $categoryId = is_scalar($categoryInput) && ctype_digit((string) $categoryInput)
             ? (int) $categoryInput
@@ -43,14 +44,9 @@ class LabTestController extends Controller
 
         $tests = LabTest::query()
             ->with('category')
-            ->when($search !== '', function (Builder $query) use ($search): void {
-                $needle = '%'.$this->escapeLike(mb_strtolower($search)).'%';
-
-                $query->where(function (Builder $query) use ($needle): void {
-                    $query->whereRaw("LOWER(code) LIKE ? ESCAPE '!'", [$needle])
-                        ->orWhereRaw("LOWER(name) LIKE ? ESCAPE '!'", [$needle]);
-                });
-            })
+            ->when($search !== '', fn (Builder $query): Builder => $query->where(
+                fn (Builder $query): Builder => TextSearch::orWhereContains($query, ['code', 'name'], $search),
+            ))
             ->when($categoryId !== null, fn (Builder $query): Builder => $query->where('test_category_id', $categoryId))
             ->when($status !== '', fn (Builder $query): Builder => $query->where('is_active', $status === 'active'))
             ->orderBy('sort_order')
@@ -231,16 +227,5 @@ class LabTestController extends Controller
             ],
             SampleType::cases(),
         );
-    }
-
-    /**
-     * Escape LIKE wildcards so a search for "URINE_RE" matches only that text.
-     *
-     * "!" is used as the escape character because it needs no quoting in
-     * SQLite, MySQL or PostgreSQL string literals.
-     */
-    private function escapeLike(string $value): string
-    {
-        return str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $value);
     }
 }
