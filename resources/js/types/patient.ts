@@ -1,0 +1,20 @@
+export type PatientGender = 'male' | 'female';
+
+export type PatientGenderOption = {
+    value: PatientGender;
+    label: string;
+};
+
+export type Patient = {
+    id: number;
+    patient_code: string;
+    full_name: string;
+    phone: string | null;
+    gender: PatientGender | null;
+    gender_label: string | null;
+    age_years: number | null;
+    date_of_birth: string | null;
+    address: string | null;
+    notes: string | null;
+    created_at: string | null;
+};

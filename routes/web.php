@@ -4,6 +4,7 @@ use App\Http\Controllers\Catalog\LabTestComponentController;
 use App\Http\Controllers\Catalog\LabTestController;
 use App\Http\Controllers\Catalog\TestCategoryController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\Patients\PatientController;
 use Illuminate\Support\Facades\Route;
 
 Route::inertia('/', 'welcome')->name('home');
@@ -15,10 +16,21 @@ Route::middleware(['auth', 'verified'])->group(function () {
         ->middleware('permission:plan.view')
         ->name('plan');
 
-    Route::inertia('patients', 'placeholder', [
-        'title' => 'Patients',
-        'description' => 'The patient directory is coming in a later release.',
-    ])->middleware('permission:patients.view')->name('patients.index');
+    Route::get('patients', [PatientController::class, 'index'])
+        ->middleware('permission:patients.view')
+        ->name('patients.index');
+
+    Route::get('patients/create', [PatientController::class, 'create'])
+        ->middleware('permission:patients.create')
+        ->name('patients.create');
+
+    Route::post('patients', [PatientController::class, 'store'])
+        ->middleware('permission:patients.create')
+        ->name('patients.store');
+
+    Route::get('patients/{patient}', [PatientController::class, 'show'])
+        ->middleware('permission:patients.view')
+        ->name('patients.show');
 
     Route::inertia('orders', 'placeholder', [
         'title' => 'Orders',
