@@ -12,6 +12,7 @@ use App\Models\ReferenceRange;
 use App\Models\Tenant;
 use App\Models\TestCategory;
 use App\Models\User;
+use App\Support\Catalog\ReferenceRangeConsistency;
 use App\Support\Tenancy\TenantContext;
 use Illuminate\Database\QueryException;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -73,6 +74,24 @@ test('starter catalog seeds common tests with components and reference ranges', 
                 if ($component->input_type === InputType::Numeric) {
                     expect($component->unit)->toBeString()->not->toBeEmpty();
                 }
+
+                $ranges = $component->referenceRanges
+                    ->map(fn (ReferenceRange $range): array => [
+                        'gender' => $range->gender,
+                        'age_min_months' => $range->age_min_months,
+                        'age_max_months' => $range->age_max_months,
+                        'low' => $range->low,
+                        'high' => $range->high,
+                        'critical_low' => $range->critical_low,
+                        'critical_high' => $range->critical_high,
+                        'text_range' => $range->text_range,
+                    ])
+                    ->all();
+
+                expect((new ReferenceRangeConsistency)->violations(
+                    $ranges,
+                    $component->input_type === InputType::Numeric,
+                ))->toBe([]);
 
                 foreach ($component->referenceRanges as $range) {
                     expect($range->tenant_id)->toBe($tenant->id)

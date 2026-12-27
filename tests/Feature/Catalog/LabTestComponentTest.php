@@ -839,6 +839,11 @@ test('numeric component validation rejects invalid fields on create and update',
         'critical high below minimum' => [$withRange(['critical_high' => '-100000000']), ['reference_ranges.0.critical_high']],
         'low equal to high' => [$withRange(['low' => '12.0000', 'high' => '12']), ['reference_ranges.0.high']],
         'low above high' => [$withRange(['low' => '18', 'high' => '17.5']), ['reference_ranges.0.high']],
+        'critical low equal to low' => [$withRange(['critical_low' => '12']), ['reference_ranges.0.critical_low']],
+        'critical low above low' => [$withRange(['critical_low' => '12.0001']), ['reference_ranges.0.critical_low']],
+        'critical high equal to high' => [$withRange(['critical_high' => '17.5']), ['reference_ranges.0.critical_high']],
+        'critical high below high' => [$withRange(['critical_high' => '17.4999']), ['reference_ranges.0.critical_high']],
+        'minimum age above maximum age' => [$withRange(['age_min_months' => 24, 'age_max_months' => 12]), ['reference_ranges.0.age_max_months']],
     ];
 
     foreach ($invalidPayloads as [$payload, $errors]) {
@@ -956,6 +961,7 @@ test('text and select component validation rejects invalid fields on create and 
         'invalid range gender' => [$withSelectRange(['gender' => 'other']), ['reference_ranges.0.gender']],
         'negative minimum age' => [$withSelectRange(['age_min_months' => -1]), ['reference_ranges.0.age_min_months']],
         'non-integer maximum age' => [$withSelectRange(['age_max_months' => 'soon']), ['reference_ranges.0.age_max_months']],
+        'minimum age above maximum age' => [$withSelectRange(['age_min_months' => 12, 'age_max_months' => 6]), ['reference_ranges.0.age_max_months']],
     ];
 
     $invalidTextPayloads = [
@@ -966,6 +972,7 @@ test('text and select component validation rejects invalid fields on create and 
         'text range too long' => [$withTextRange(['text_range' => str_repeat('a', 256)]), ['reference_ranges.0.text_range']],
         'non-string text range' => [$withTextRange(['text_range' => ['Clear']]), ['reference_ranges.0.text_range']],
         'invalid range gender' => [$withTextRange(['gender' => 'other']), ['reference_ranges.0.gender']],
+        'minimum age above maximum age' => [$withTextRange(['age_min_months' => 12, 'age_max_months' => 6]), ['reference_ranges.0.age_max_months']],
     ];
 
     foreach ($invalidSelectPayloads as [$payload, $errors]) {
@@ -1081,13 +1088,292 @@ test('component validation messages name fields and reject duplicate ranges', fu
             ],
         ]))
         ->assertSessionHasErrors([
-            'reference_ranges.0.high' => 'The high value must be greater than the low value.',
-            'reference_ranges.2' => 'This reference range duplicates another range.',
+            'reference_ranges.0.high' => 'Range 1: the high value must be greater than the low value.',
+            'reference_ranges.2' => 'Range 3 duplicates Range 2.',
         ]);
 
     TenantContext::run($tenant, function (): void {
         expect(LabTestComponent::query()->count())->toBe(0)
             ->and(ReferenceRange::query()->count())->toBe(0);
+    });
+});
+
+test('numeric component validation names rows for critical bounds and age order', function () {
+    $user = labComponentUser(UserRole::Manager);
+    $tenant = $user->tenant;
+    $category = labComponentCategory($tenant);
+    $test = labComponentTest($tenant, $category);
+
+    $this->actingAs($user)
+        ->from(route('catalog.tests.components.create', ['test' => $test]))
+        ->post(route('catalog.tests.components.store', ['test' => $test]), labComponentNumericPayload([
+            'reference_ranges' => [
+                labComponentNumericRangePayload(['gender' => 'male']),
+                labComponentNumericRangePayload([
+                    'gender' => 'female',
+                    'age_min_months' => 24,
+                    'age_max_months' => 12,
+                    'critical_low' => '12',
+                    'critical_high' => '17.5',
+                ]),
+            ],
+        ]))
+        ->assertSessionHasErrors([
+            'reference_ranges.1.critical_low' => 'Range 2: the critical low value must be less than the low value.',
+            'reference_ranges.1.critical_high' => 'Range 2: the critical high value must be greater than the high value.',
+            'reference_ranges.1.age_max_months' => 'Range 2: the maximum age must be greater than or equal to the minimum age.',
+        ])
+        ->assertRedirect(route('catalog.tests.components.create', ['test' => $test]));
+
+    TenantContext::run($tenant, function (): void {
+        expect(LabTestComponent::query()->count())->toBe(0)
+            ->and(ReferenceRange::query()->count())->toBe(0);
+    });
+});
+
+test('numeric component validation rejects same-gender overlapping age bands and names both rows', function () {
+    $user = labComponentUser(UserRole::Manager);
+    $tenant = $user->tenant;
+    $category = labComponentCategory($tenant);
+    $test = labComponentTest($tenant, $category);
+
+    $this->actingAs($user)
+        ->from(route('catalog.tests.components.create', ['test' => $test]))
+        ->post(route('catalog.tests.components.store', ['test' => $test]), labComponentNumericPayload([
+            'reference_ranges' => [
+                labComponentNumericRangePayload([
+                    'gender' => 'female',
+                    'age_min_months' => 0,
+                    'age_max_months' => 12,
+                ]),
+                labComponentNumericRangePayload([
+                    'gender' => 'female',
+                    'age_min_months' => 12,
+                    'age_max_months' => 24,
+                ]),
+                labComponentNumericRangePayload([
+                    'gender' => 'male',
+                    'age_min_months' => 0,
+                    'age_max_months' => 12,
+                ]),
+                labComponentNumericRangePayload([
+                    'gender' => 'any',
+                    'age_min_months' => 0,
+                    'age_max_months' => 12,
+                ]),
+            ],
+        ]))
+        ->assertSessionHasErrors([
+            'reference_ranges.1' => 'Range 2 conflicts with Range 1: their age bands overlap for the same gender.',
+        ])
+        ->assertSessionDoesntHaveErrors(['reference_ranges.2', 'reference_ranges.3'])
+        ->assertRedirect(route('catalog.tests.components.create', ['test' => $test]));
+
+    TenantContext::run($tenant, function (): void {
+        expect(LabTestComponent::query()->count())->toBe(0)
+            ->and(ReferenceRange::query()->count())->toBe(0);
+    });
+});
+
+test('updating a component rejects conflicting ranges and keeps the existing ranges', function () {
+    $user = labComponentUser(UserRole::Manager);
+    $tenant = $user->tenant;
+    $category = labComponentCategory($tenant);
+    $test = labComponentTest($tenant, $category);
+    $component = labComponentRecord($tenant, $test);
+    $range = labComponentRange($tenant, $component, [
+        'gender' => 'female',
+        'age_min_months' => 0,
+        'age_max_months' => 12,
+    ]);
+
+    $this->actingAs($user)
+        ->from(route('catalog.tests.components.edit', [
+            'test' => $test,
+            'component' => $component,
+        ]))
+        ->put(route('catalog.tests.components.update', [
+            'test' => $test,
+            'component' => $component,
+        ]), labComponentNumericPayload([
+            'reference_ranges' => [
+                labComponentNumericRangePayload([
+                    'gender' => 'female',
+                    'age_min_months' => 0,
+                    'age_max_months' => 12,
+                ]),
+                labComponentNumericRangePayload([
+                    'gender' => 'female',
+                    'age_min_months' => 12,
+                    'age_max_months' => 24,
+                ]),
+            ],
+        ]))
+        ->assertSessionHasErrors([
+            'reference_ranges.1' => 'Range 2 conflicts with Range 1: their age bands overlap for the same gender.',
+        ])
+        ->assertRedirect(route('catalog.tests.components.edit', [
+            'test' => $test,
+            'component' => $component,
+        ]));
+
+    TenantContext::run($tenant, function () use ($component, $range): void {
+        $ranges = ReferenceRange::query()->get();
+
+        expect($ranges)->toHaveCount(1)
+            ->and($ranges[0]->id)->toBe($range->id)
+            ->and($ranges[0]->gender)->toBe('female')
+            ->and($ranges[0]->age_min_months)->toBe(0)
+            ->and($ranges[0]->age_max_months)->toBe(12)
+            ->and(LabTestComponent::query()->findOrFail($component->id)->name)->toBe('Hemoglobin');
+    });
+});
+
+test('numeric component validation accepts disjoint age bands, open-ended ranges and cross-gender overlaps', function () {
+    $user = labComponentUser(UserRole::Manager);
+    $tenant = $user->tenant;
+    $category = labComponentCategory($tenant);
+    $test = labComponentTest($tenant, $category);
+
+    $this->actingAs($user)
+        ->post(route('catalog.tests.components.store', ['test' => $test]), labComponentNumericPayload([
+            'reference_ranges' => [
+                labComponentNumericRangePayload([
+                    'gender' => 'female',
+                    'age_min_months' => 0,
+                    'age_max_months' => 12,
+                ]),
+                labComponentNumericRangePayload([
+                    'gender' => 'female',
+                    'age_min_months' => 13,
+                    'age_max_months' => 24,
+                ]),
+                labComponentNumericRangePayload([
+                    'gender' => 'female',
+                    'age_min_months' => 25,
+                    'age_max_months' => null,
+                ]),
+                labComponentNumericRangePayload([
+                    'gender' => 'male',
+                    'age_min_months' => 0,
+                    'age_max_months' => 12,
+                ]),
+                labComponentNumericRangePayload([
+                    'gender' => 'any',
+                    'age_min_months' => 0,
+                    'age_max_months' => 12,
+                ]),
+            ],
+        ]))
+        ->assertSessionHasNoErrors()
+        ->assertRedirect(route('catalog.tests.components.index', ['test' => $test]));
+
+    TenantContext::run($tenant, function (): void {
+        $ranges = ReferenceRange::query()->orderBy('id')->get();
+
+        expect($ranges)->toHaveCount(5)
+            ->and($ranges->pluck('gender')->all())->toBe(['female', 'female', 'female', 'male', 'any'])
+            ->and($ranges->pluck('age_min_months')->all())->toBe([0, 13, 25, 0, 0])
+            ->and($ranges->pluck('age_max_months')->all())->toBe([12, 24, null, 12, 12]);
+    });
+});
+
+test('text and select component validation rejects overlapping age bands', function (string $inputType) {
+    $user = labComponentUser(UserRole::Manager);
+    $tenant = $user->tenant;
+    $category = labComponentCategory($tenant);
+    $test = labComponentTest($tenant, $category);
+    $ranges = [
+        [
+            'gender' => 'any',
+            'age_min_months' => 0,
+            'age_max_months' => 12,
+            'text_range' => $inputType === 'select' ? 'Negative' : 'Clear',
+        ],
+        [
+            'gender' => 'any',
+            'age_min_months' => 12,
+            'age_max_months' => 24,
+            'text_range' => $inputType === 'select' ? 'Positive' : 'Cloudy',
+        ],
+    ];
+    $payload = $inputType === 'select'
+        ? labComponentSelectPayload(['reference_ranges' => $ranges])
+        : labComponentTextPayload(['reference_ranges' => $ranges]);
+
+    $this->actingAs($user)
+        ->post(route('catalog.tests.components.store', ['test' => $test]), $payload)
+        ->assertSessionHasErrors([
+            'reference_ranges.1' => 'Range 2 conflicts with Range 1: their age bands overlap for the same gender.',
+        ]);
+
+    TenantContext::run($tenant, function (): void {
+        expect(LabTestComponent::query()->count())->toBe(0)
+            ->and(ReferenceRange::query()->count())->toBe(0);
+    });
+})->with(['select', 'text']);
+
+test('component validation caps the number of reference ranges', function () {
+    $user = labComponentUser(UserRole::Manager);
+    $tenant = $user->tenant;
+    $category = labComponentCategory($tenant);
+    $test = labComponentTest($tenant, $category);
+    $numericRanges = fn (int $count): array => array_map(
+        fn (int $month): array => labComponentNumericRangePayload([
+            'age_min_months' => $month,
+            'age_max_months' => $month,
+        ]),
+        range(0, $count - 1),
+    );
+    $textRanges = array_map(
+        fn (int $month): array => [
+            'gender' => 'any',
+            'age_min_months' => $month,
+            'age_max_months' => $month,
+            'text_range' => 'Clear',
+        ],
+        range(0, ReferenceRange::MAX_PER_COMPONENT),
+    );
+    $tooMany = 'A component may have at most '.ReferenceRange::MAX_PER_COMPONENT.' reference ranges.';
+
+    $this->actingAs($user)
+        ->post(route('catalog.tests.components.store', ['test' => $test]), labComponentNumericPayload([
+            'reference_ranges' => $numericRanges(ReferenceRange::MAX_PER_COMPONENT + 1),
+        ]))
+        ->assertSessionHasErrors(['reference_ranges' => $tooMany]);
+
+    $this->actingAs($user)
+        ->post(route('catalog.tests.components.store', ['test' => $test]), labComponentTextPayload([
+            'reference_ranges' => $textRanges,
+        ]))
+        ->assertSessionHasErrors(['reference_ranges' => $tooMany]);
+
+    $component = labComponentRecord($tenant, $test);
+
+    $this->actingAs($user)
+        ->put(route('catalog.tests.components.update', [
+            'test' => $test,
+            'component' => $component,
+        ]), labComponentNumericPayload([
+            'reference_ranges' => $numericRanges(ReferenceRange::MAX_PER_COMPONENT + 1),
+        ]))
+        ->assertSessionHasErrors(['reference_ranges' => $tooMany]);
+
+    TenantContext::run($tenant, function () use ($component): void {
+        expect(LabTestComponent::query()->count())->toBe(1)
+            ->and(ReferenceRange::query()->count())->toBe(0)
+            ->and(LabTestComponent::query()->findOrFail($component->id)->name)->toBe('Hemoglobin');
+    });
+
+    $this->actingAs($user)
+        ->post(route('catalog.tests.components.store', ['test' => $test]), labComponentNumericPayload([
+            'reference_ranges' => $numericRanges(ReferenceRange::MAX_PER_COMPONENT),
+        ]))
+        ->assertSessionHasNoErrors();
+
+    TenantContext::run($tenant, function (): void {
+        expect(LabTestComponent::query()->count())->toBe(2)
+            ->and(ReferenceRange::query()->count())->toBe(ReferenceRange::MAX_PER_COMPONENT);
     });
 });
 

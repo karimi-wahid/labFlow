@@ -2,6 +2,7 @@
 
 use App\Models\LabTestComponent;
 use App\Models\ReferenceRange;
+use App\Support\Catalog\ReferenceRangeConsistency;
 use App\Support\Catalog\ReferenceRangeResolver;
 
 /**
@@ -37,6 +38,32 @@ function referenceRangeResolverComponent(array $ranges): LabTestComponent
     $component->setRelation('referenceRanges', collect($models));
 
     return $component;
+}
+
+/**
+ * @return array{
+ *     gender: string,
+ *     age_min_months: int|null,
+ *     age_max_months: int|null,
+ *     low: string,
+ *     high: string,
+ *     critical_low: null,
+ *     critical_high: null,
+ *     text_range: null,
+ * }
+ */
+function referenceRangeResolverRange(string $gender, ?int $ageMin = null, ?int $ageMax = null): array
+{
+    return [
+        'gender' => $gender,
+        'age_min_months' => $ageMin,
+        'age_max_months' => $ageMax,
+        'low' => '10',
+        'high' => '20',
+        'critical_low' => null,
+        'critical_high' => null,
+        'text_range' => null,
+    ];
 }
 
 test('resolver picks the most specific range for every combination of available tiers', function (array $available, ?int $expectedId) {
@@ -192,4 +219,62 @@ test('resolver tie-breaks equally specific matches by the earliest range id', fu
         ['id' => 99, 'gender' => 'female', 'age_min_months' => 216, 'age_max_months' => 1200],
         ['id' => 3, 'gender' => 'any', 'age_min_months' => 216, 'age_max_months' => 1200],
     ], 99],
+]);
+
+test('resolver never matches two consistent ranges at the same specificity', function (array $ranges) {
+    expect((new ReferenceRangeConsistency)->violations($ranges, true))->toBe([]);
+
+    $count = count($ranges);
+    $inOrder = [];
+    $reversed = [];
+
+    foreach (array_values($ranges) as $position => $range) {
+        $inOrder[] = ['id' => $position + 1, ...$range];
+        $reversed[] = ['id' => $count - $position, ...$range];
+    }
+
+    $inOrderComponent = referenceRangeResolverComponent($inOrder);
+    $reversedComponent = referenceRangeResolverComponent($reversed);
+    $resolver = new ReferenceRangeResolver;
+    $band = fn (?ReferenceRange $range): ?array => $range === null
+        ? null
+        : [$range->gender, $range->age_min_months, $range->age_max_months];
+
+    foreach ([null, 'male', 'female'] as $patientGender) {
+        foreach ([null, 0, 5, 12, 13, 14, 24, 25, 100] as $patientAge) {
+            expect($band($resolver->resolve($reversedComponent, $patientGender, $patientAge)))
+                ->toBe($band($resolver->resolve($inOrderComponent, $patientGender, $patientAge)));
+        }
+    }
+})->with([
+    'fallback and gender age bands' => [[
+        referenceRangeResolverRange('any'),
+        referenceRangeResolverRange('male', 0, 12),
+        referenceRangeResolverRange('male', 13, null),
+        referenceRangeResolverRange('female', null, 24),
+        referenceRangeResolverRange('female', 25, null),
+    ]],
+    'gender fallback for each gender' => [[
+        referenceRangeResolverRange('any'),
+        referenceRangeResolverRange('male'),
+        referenceRangeResolverRange('female'),
+    ]],
+    'age-only and gender-age bands' => [[
+        referenceRangeResolverRange('any', 0, 12),
+        referenceRangeResolverRange('any', 13, null),
+        referenceRangeResolverRange('male', 0, 12),
+        referenceRangeResolverRange('female', 0, 12),
+    ]],
+    'gender only beats age only' => [[
+        referenceRangeResolverRange('any', 0, 12),
+        referenceRangeResolverRange('any', 13, 24),
+        referenceRangeResolverRange('female'),
+    ]],
+    'single-month, open-ended and unbounded bands' => [[
+        referenceRangeResolverRange('any', null, 12),
+        referenceRangeResolverRange('any', 13, 13),
+        referenceRangeResolverRange('any', 14, null),
+        referenceRangeResolverRange('female', 12, 12),
+        referenceRangeResolverRange('male'),
+    ]],
 ]);

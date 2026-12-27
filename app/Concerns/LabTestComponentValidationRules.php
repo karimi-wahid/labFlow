@@ -5,12 +5,12 @@ namespace App\Concerns;
 use App\Enums\InputType;
 use App\Models\LabTestComponent;
 use App\Models\ReferenceRange;
+use App\Support\Catalog\ReferenceRangeConsistency;
 use Closure;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
-use JsonException;
 
 /**
  * Shared validation and normalization for creating and updating catalog test components.
@@ -126,10 +126,10 @@ trait LabTestComponentValidationRules
 
         if ($isNumeric) {
             $rules['reference_ranges'] = $updating && ! $rangeKindChanges
-                ? ['sometimes', 'array', 'min:1']
-                : ['required', 'array', 'min:1'];
+                ? ['sometimes', 'array', 'min:1', 'max:'.ReferenceRange::MAX_PER_COMPONENT]
+                : ['required', 'array', 'min:1', 'max:'.ReferenceRange::MAX_PER_COMPONENT];
         } else {
-            $rules['reference_ranges'] = ['sometimes', 'nullable', 'array'];
+            $rules['reference_ranges'] = ['sometimes', 'nullable', 'array', 'max:'.ReferenceRange::MAX_PER_COMPONENT];
         }
 
         $rules['reference_ranges.*'] = ['array'];
@@ -194,33 +194,55 @@ trait LabTestComponentValidationRules
                 return;
             }
 
-            $seen = [];
+            $violations = (new ReferenceRangeConsistency)->violations(
+                $this->normalizedReferenceRanges($rawRanges, $inputType),
+                $isNumeric,
+            );
 
-            foreach ($this->normalizedReferenceRanges($rawRanges, $inputType) as $index => $range) {
-                if ($isNumeric
-                    && $range['low'] !== null
-                    && $range['high'] !== null
-                    && bccomp($range['low'], $range['high'], 4) >= 0) {
-                    $validator->errors()->add(
-                        "reference_ranges.$index.high",
-                        __('The high value must be greater than the low value.'),
-                    );
-                }
+            foreach ($violations as $violation) {
+                $index = $violation['index'];
+                $row = $index + 1;
 
-                try {
-                    $key = json_encode($range, JSON_THROW_ON_ERROR);
-                } catch (JsonException) {
-                    $key = serialize($range);
-                }
+                $field = match ($violation['type']) {
+                    'low_not_less_than_high' => 'high',
+                    'critical_low_not_less_than_low' => 'critical_low',
+                    'critical_high_not_greater_than_high' => 'critical_high',
+                    'age_min_after_age_max' => 'age_max_months',
+                    'duplicate', 'overlap' => null,
+                };
 
-                if (array_key_exists($key, $seen)) {
-                    $validator->errors()->add(
-                        "reference_ranges.$index",
-                        __('This reference range duplicates another range.'),
-                    );
-                } else {
-                    $seen[$key] = true;
-                }
+                $message = match ($violation['type']) {
+                    'low_not_less_than_high' => __(
+                        'Range :row: the high value must be greater than the low value.',
+                        ['row' => $row],
+                    ),
+                    'critical_low_not_less_than_low' => __(
+                        'Range :row: the critical low value must be less than the low value.',
+                        ['row' => $row],
+                    ),
+                    'critical_high_not_greater_than_high' => __(
+                        'Range :row: the critical high value must be greater than the high value.',
+                        ['row' => $row],
+                    ),
+                    'age_min_after_age_max' => __(
+                        'Range :row: the maximum age must be greater than or equal to the minimum age.',
+                        ['row' => $row],
+                    ),
+                    'duplicate' => __(
+                        'Range :row duplicates Range :other.',
+                        ['row' => $row, 'other' => $violation['other'] + 1],
+                    ),
+                    'overlap' => __(
+                        'Range :row conflicts with Range :other: their age bands overlap for the same gender.',
+                        ['row' => $row, 'other' => $violation['other'] + 1],
+                    ),
+                };
+
+                $key = $field === null
+                    ? "reference_ranges.$index"
+                    : "reference_ranges.$index.$field";
+
+                $validator->errors()->add($key, $message);
             }
         });
     }
@@ -233,6 +255,7 @@ trait LabTestComponentValidationRules
         return [
             'reference_ranges.required' => __('A numeric component requires at least one reference range.'),
             'reference_ranges.min' => __('A numeric component requires at least one reference range.'),
+            'reference_ranges.max' => __('A component may have at most :max reference ranges.'),
             'normal_value.in' => __('The :attribute must be one of the options.'),
         ];
     }

@@ -54,6 +54,11 @@ class ReferenceRange extends Model
     public const int MAX_AGE_MONTHS = 1560;
 
     /**
+     * Most reference ranges a single component may define.
+     */
+    public const int MAX_PER_COMPONENT = 50;
+
+    /**
      * Get the attributes that should be cast.
      *
      * @return array<string, string>
