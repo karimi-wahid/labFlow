@@ -13,6 +13,7 @@ export type Patient = {
     gender: PatientGender | null;
     gender_label: string | null;
     age_years: number | null;
+    age_months: number | null;
     date_of_birth: string | null;
     address: string | null;
     notes: string | null;

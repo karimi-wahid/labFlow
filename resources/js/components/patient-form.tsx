@@ -75,10 +75,16 @@ export default function PatientForm({ genders, patient }: Props) {
             patient?.age_years !== null && patient?.age_years !== undefined
                 ? String(patient.age_years)
                 : '',
+        age_months:
+            patient?.age_months !== null && patient?.age_months !== undefined
+                ? String(patient.age_months)
+                : '',
         date_of_birth: patient?.date_of_birth ?? '',
         address: patient?.address ?? '',
         notes: patient?.notes ?? '',
     });
+    const needsAgeMonths =
+        form.data.age_years === '0' && form.data.date_of_birth === '';
 
     function submitPatient(confirmDuplicate = false): void {
         if (patient) {
@@ -290,9 +296,16 @@ export default function PatientForm({ genders, patient }: Props) {
                             max={120}
                             step={1}
                             value={form.data.age_years}
-                            onChange={(event) =>
-                                form.setData('age_years', event.target.value)
-                            }
+                            onChange={(event) => {
+                                const ageYears = event.target.value;
+
+                                form.setData((data) => ({
+                                    ...data,
+                                    age_years: ageYears,
+                                    age_months:
+                                        ageYears === '0' ? data.age_months : '',
+                                }));
+                            }}
                             className="mt-1 block w-full max-w-40"
                             placeholder="0–120"
                             required
@@ -307,6 +320,42 @@ export default function PatientForm({ genders, patient }: Props) {
                             message={form.errors.age_years}
                         />
                     </div>
+
+                    {needsAgeMonths && (
+                        <div className="grid gap-2">
+                            <Label htmlFor="age_months">Age (months)</Label>
+
+                            <Input
+                                id="age_months"
+                                name="age_months"
+                                type="number"
+                                inputMode="numeric"
+                                min={0}
+                                max={11}
+                                step={1}
+                                value={form.data.age_months}
+                                onChange={(event) =>
+                                    form.setData(
+                                        'age_months',
+                                        event.target.value,
+                                    )
+                                }
+                                className="mt-1 block w-full max-w-40"
+                                placeholder="0–11"
+                                required
+                            />
+
+                            <p className="text-sm text-muted-foreground">
+                                Required for patients under one year without a
+                                date of birth.
+                            </p>
+
+                            <InputError
+                                className="mt-2"
+                                message={form.errors.age_months}
+                            />
+                        </div>
+                    )}
 
                     <div className="grid gap-2">
                         <Label htmlFor="date_of_birth">Date of birth</Label>
@@ -327,6 +376,10 @@ export default function PatientForm({ genders, patient }: Props) {
                                         age === null
                                             ? data.age_years
                                             : String(age),
+                                    age_months:
+                                        dateOfBirth === ''
+                                            ? data.age_months
+                                            : '',
                                 }));
                             }}
                             className="mt-1 block w-full max-w-56"

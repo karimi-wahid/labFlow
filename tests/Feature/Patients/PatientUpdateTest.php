@@ -88,6 +88,7 @@ test('permitted roles can open the edit form and update a patient', function (Us
                 'gender' => 'male',
                 'gender_label' => 'Male',
                 'age_years' => 34,
+                'age_months' => null,
                 'date_of_birth' => '1992-04-15',
                 'address' => 'Kabul, Afghanistan',
                 'notes' => 'No known allergies',

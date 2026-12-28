@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\LabTestComponent;
+use App\Models\Order;
 use App\Models\ReferenceRange;
 use App\Support\Catalog\ReferenceRangeConsistency;
 use App\Support\Catalog\ReferenceRangeResolver;
@@ -167,6 +168,25 @@ test('resolver matches inclusive and open-ended age bounds', function (?int $age
     'single-month band inside' => [5, 5, 5, true],
     'single-month band outside' => [5, 5, 6, false],
 ]);
+
+test('resolver for an order uses the order snapshot age and gender', function () {
+    $component = referenceRangeResolverComponent([
+        ['id' => 1, 'gender' => 'female', 'age_min_months' => 0, 'age_max_months' => 12],
+        ['id' => 2, 'gender' => 'male', 'age_min_months' => 0, 'age_max_months' => 12],
+        ['id' => 3, 'gender' => 'female', 'age_min_months' => 13, 'age_max_months' => null],
+    ]);
+    $order = new Order([
+        'patient_age_months' => 8,
+        'patient_gender' => 'female',
+    ]);
+
+    expect((new ReferenceRangeResolver)->resolveForOrder($component, $order)?->id)->toBe(1);
+
+    $order->patient_age_months = 408;
+    $order->patient_gender = 'male';
+
+    expect((new ReferenceRangeResolver)->resolveForOrder($component, $order))->toBeNull();
+});
 
 test('resolver skips age-bounded ranges when age is unknown and specific genders when gender is unknown', function () {
     $component = referenceRangeResolverComponent([

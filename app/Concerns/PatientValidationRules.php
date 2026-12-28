@@ -52,6 +52,13 @@ trait PatientValidationRules
             'phone' => ['required', 'string', $this->phoneNumberRule()],
             'gender' => ['required', 'string', Rule::in(Gender::values())],
             'age_years' => ['required', 'integer', 'min:0', 'max:'.self::MAX_AGE_YEARS],
+            'age_months' => [
+                'nullable',
+                Rule::requiredIf(fn (): bool => $this->isInfantWithoutDateOfBirth()),
+                'integer',
+                'min:0',
+                'max:11',
+            ],
             'date_of_birth' => [
                 'nullable',
                 'date_format:Y-m-d',
@@ -75,23 +82,32 @@ trait PatientValidationRules
 
             $dateOfBirth = $this->nullableString($this->input('date_of_birth'));
 
-            if ($dateOfBirth === null) {
+            if ($dateOfBirth !== null) {
+                $ageFromDateOfBirth = PatientAge::fromDateOfBirth(
+                    Carbon::createFromFormat('Y-m-d', $dateOfBirth),
+                );
+
+                if ((int) $this->input('age_years') !== $ageFromDateOfBirth) {
+                    $validator->errors()->add(
+                        'age_years',
+                        trans_choice(
+                            'The age does not match the date of birth, which gives :count year.|The age does not match the date of birth, which gives :count years.',
+                            $ageFromDateOfBirth,
+                        ),
+                    );
+                }
+
                 return;
             }
 
-            $ageFromDateOfBirth = PatientAge::fromDateOfBirth(
-                Carbon::createFromFormat('Y-m-d', $dateOfBirth),
-            );
-
-            if ((int) $this->input('age_years') !== $ageFromDateOfBirth) {
-                $validator->errors()->add(
-                    'age_years',
-                    trans_choice(
-                        'The age does not match the date of birth, which gives :count year.|The age does not match the date of birth, which gives :count years.',
-                        $ageFromDateOfBirth,
-                    ),
-                );
+            if ($this->isInfantWithoutDateOfBirth() || ! $this->filled('age_months')) {
+                return;
             }
+
+            $validator->errors()->add(
+                'age_months',
+                __('The age in months field is only for patients under one year.'),
+            );
         });
     }
 
@@ -116,6 +132,7 @@ trait PatientValidationRules
             'phone' => __('phone'),
             'gender' => __('gender'),
             'age_years' => __('age'),
+            'age_months' => __('age in months'),
             'date_of_birth' => __('date of birth'),
             'address' => __('address'),
             'notes' => __('notes'),
@@ -130,6 +147,7 @@ trait PatientValidationRules
      *     phone: string,
      *     gender: string,
      *     age_years: int,
+     *     age_months: int|null,
      *     date_of_birth: string|null,
      *     address: string|null,
      *     notes: string|null,
@@ -138,13 +156,18 @@ trait PatientValidationRules
     public function patientAttributes(): array
     {
         $validated = $this->validated();
+        $ageYears = (int) $validated['age_years'];
+        $dateOfBirth = $this->nullableString($validated['date_of_birth'] ?? null);
 
         return [
             'full_name' => (string) $validated['full_name'],
             'phone' => (string) $validated['phone'],
             'gender' => (string) $validated['gender'],
-            'age_years' => (int) $validated['age_years'],
-            'date_of_birth' => $this->nullableString($validated['date_of_birth'] ?? null),
+            'age_years' => $ageYears,
+            'age_months' => $ageYears === 0 && $dateOfBirth === null
+                ? (int) $validated['age_months']
+                : null,
+            'date_of_birth' => $dateOfBirth,
             'address' => $this->nullableString($validated['address'] ?? null),
             'notes' => $this->nullableString($validated['notes'] ?? null),
         ];
@@ -171,5 +194,14 @@ trait PatientValidationRules
         $trimmed = trim($value);
 
         return $trimmed === '' ? null : $trimmed;
+    }
+
+    private function isInfantWithoutDateOfBirth(): bool
+    {
+        $ageYears = $this->input('age_years');
+
+        return is_scalar($ageYears)
+            && (string) $ageYears === '0'
+            && $this->nullableString($this->input('date_of_birth')) === null;
     }
 }

@@ -109,6 +109,7 @@ test('permitted roles can open the registration form and register a patient', fu
                 'gender' => 'male',
                 'gender_label' => 'Male',
                 'age_years' => 34,
+                'age_months' => null,
                 'date_of_birth' => '1992-04-15',
                 'address' => 'Kabul, Afghanistan',
                 'notes' => 'No known allergies',
@@ -160,6 +161,7 @@ test('patient registration accepts boundary ages and omits blank optional fields
             'phone' => '+93 70 000 0001',
             'gender' => 'female',
             'age_years' => 0,
+            'age_months' => 6,
             'date_of_birth' => '',
             'address' => '',
             'notes' => '',
@@ -182,6 +184,7 @@ test('patient registration accepts boundary ages and omits blank optional fields
         ->and($patients[0]->full_name)->toBe('Zarghuna')
         ->and($patients[0]->phone)->toBe('+93700000001')
         ->and($patients[0]->age_years)->toBe(0)
+        ->and($patients[0]->age_months)->toBe(6)
         ->and($patients[0]->date_of_birth)->toBeNull()
         ->and($patients[0]->address)->toBeNull()
         ->and($patients[0]->notes)->toBeNull()

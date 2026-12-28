@@ -3,6 +3,7 @@
 namespace App\Support\Catalog;
 
 use App\Models\LabTestComponent;
+use App\Models\Order;
 use App\Models\ReferenceRange;
 
 class ReferenceRangeResolver
@@ -45,6 +46,17 @@ class ReferenceRangeResolver
                 return $specificity !== 0 ? $specificity : ((int) $first->id <=> (int) $second->id);
             })
             ->first();
+    }
+
+    /**
+     * Resolve a range from the age and gender captured when the order was created.
+     *
+     * The patient's current record is deliberately ignored, so editing the
+     * patient later never changes the ranges on existing orders.
+     */
+    public function resolveForOrder(LabTestComponent $component, Order $order): ?ReferenceRange
+    {
+        return $this->resolve($component, $order->patient_gender, $order->patient_age_months);
     }
 
     private function matchesAge(ReferenceRange $range, ?int $ageMonths): bool

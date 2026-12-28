@@ -19,6 +19,7 @@ use Illuminate\Support\Carbon;
  * @property string|null $phone
  * @property string|null $gender
  * @property int|null $age_years
+ * @property int|null $age_months
  * @property Carbon|null $date_of_birth
  * @property string|null $address
  * @property string|null $notes
@@ -32,6 +33,7 @@ use Illuminate\Support\Carbon;
     'phone',
     'gender',
     'age_years',
+    'age_months',
     'date_of_birth',
     'address',
     'notes',
@@ -51,6 +53,7 @@ class Patient extends Model
     {
         return [
             'age_years' => 'integer',
+            'age_months' => 'integer',
             'date_of_birth' => 'date',
         ];
     }

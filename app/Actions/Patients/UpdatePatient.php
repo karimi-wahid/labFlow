@@ -23,6 +23,7 @@ class UpdatePatient
      *     phone: string,
      *     gender: string,
      *     age_years: int,
+     *     age_months: int|null,
      *     date_of_birth: string|null,
      *     address: string|null,
      *     notes: string|null,

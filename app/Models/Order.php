@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\OrderStatus;
 use App\Models\Concerns\BelongsToTenant;
+use App\Support\Patients\PatientAge;
 use Database\Factories\OrderFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -18,6 +19,8 @@ use Illuminate\Support\Carbon;
  * @property int $tenant_id
  * @property string $order_number
  * @property int $patient_id
+ * @property int|null $patient_age_months
+ * @property string|null $patient_gender
  * @property int|null $doctor_id
  * @property OrderStatus $status
  * @property string $priority
@@ -32,6 +35,8 @@ use Illuminate\Support\Carbon;
 #[Fillable([
     'order_number',
     'patient_id',
+    'patient_age_months',
+    'patient_gender',
     'doctor_id',
     'status',
     'priority',
@@ -47,6 +52,29 @@ class Order extends Model
     use BelongsToTenant, HasFactory;
 
     /**
+     * Snapshot the patient's age in months and gender when the order is created.
+     */
+    protected static function booted(): void
+    {
+        static::creating(function (Order $order): void {
+            if ($order->patient_age_months !== null && $order->patient_gender !== null) {
+                return;
+            }
+
+            $patient = $order->relationLoaded('patient')
+                ? $order->getRelation('patient')
+                : Patient::query()->find($order->patient_id);
+
+            if (! $patient instanceof Patient) {
+                return;
+            }
+
+            $order->patient_age_months ??= PatientAge::months($patient, $order->created_at ?? now());
+            $order->patient_gender ??= $patient->gender;
+        });
+    }
+
+    /**
      * Get the attributes that should be cast.
      *
      * @return array<string, string>
@@ -55,9 +83,18 @@ class Order extends Model
     {
         return [
             'status' => OrderStatus::class,
+            'patient_age_months' => 'integer',
             'completed_at' => 'datetime',
             'cancelled_at' => 'datetime',
         ];
+    }
+
+    /**
+     * The patient's age on the order date, formatted for reports.
+     */
+    public function patientAgeLabel(): ?string
+    {
+        return PatientAge::formatMonths($this->patient_age_months);
     }
 
     /**

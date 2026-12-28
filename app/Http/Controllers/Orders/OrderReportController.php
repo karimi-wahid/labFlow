@@ -25,6 +25,7 @@ class OrderReportController extends Controller
         return Inertia::render('placeholder', [
             'title' => 'Lab report',
             'description' => "The report for order {$order->order_number} is coming in a later release.",
+            'patient_age' => $order->patientAgeLabel(),
         ]);
     }
 }

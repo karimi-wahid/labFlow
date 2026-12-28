@@ -23,6 +23,7 @@ class PatientFactory extends Factory
             'phone' => fake()->optional()->phoneNumber(),
             'gender' => fake()->randomElement(['male', 'female']),
             'age_years' => fake()->numberBetween(1, 100),
+            'age_months' => null,
             'date_of_birth' => null,
             'address' => fake()->optional()->address(),
             'notes' => null,
