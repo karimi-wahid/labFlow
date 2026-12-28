@@ -4,6 +4,7 @@ use App\Http\Controllers\Catalog\LabTestComponentController;
 use App\Http\Controllers\Catalog\LabTestController;
 use App\Http\Controllers\Catalog\TestCategoryController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\Orders\OrderReportController;
 use App\Http\Controllers\Patients\PatientController;
 use Illuminate\Support\Facades\Route;
 
@@ -32,10 +33,27 @@ Route::middleware(['auth', 'verified'])->group(function () {
         ->middleware('permission:patients.view')
         ->name('patients.show');
 
+    Route::get('patients/{patient}/edit', [PatientController::class, 'edit'])
+        ->middleware('permission:patients.update')
+        ->name('patients.edit');
+
+    Route::put('patients/{patient}', [PatientController::class, 'update'])
+        ->middleware('permission:patients.update')
+        ->name('patients.update');
+
     Route::inertia('orders', 'placeholder', [
         'title' => 'Orders',
         'description' => 'Laboratory orders are coming in a later release.',
     ])->middleware('permission:orders.view')->name('orders.index');
+
+    Route::inertia('orders/create', 'placeholder', [
+        'title' => 'New order',
+        'description' => 'Laboratory order creation is coming in a later release.',
+    ])->middleware('permission:orders.create')->name('orders.create');
+
+    Route::get('orders/{order}/report', [OrderReportController::class, 'show'])
+        ->middleware('permission:reports.view')
+        ->name('orders.report');
 
     Route::inertia('samples', 'placeholder', [
         'title' => 'Samples',

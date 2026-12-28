@@ -14,11 +14,12 @@ import {
     SelectValue,
 } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
-import { index } from '@/routes/patients';
-import type { PatientGenderOption } from '@/types';
+import { index, show } from '@/routes/patients';
+import type { Patient, PatientGenderOption } from '@/types';
 
 type Props = {
     genders: PatientGenderOption[];
+    patient?: Patient;
 };
 
 /**
@@ -45,19 +46,31 @@ function ageFromDateOfBirth(dateOfBirth: string): number | null {
     return age >= 0 ? age : null;
 }
 
-export default function PatientForm({ genders }: Props) {
+export default function PatientForm({ genders, patient }: Props) {
+    const isEditing = patient !== undefined;
     const form = useForm({
-        full_name: '',
-        phone: '',
-        gender: '',
-        age_years: '',
-        date_of_birth: '',
-        address: '',
-        notes: '',
+        full_name: patient?.full_name ?? '',
+        phone: patient?.phone ?? '',
+        gender: patient?.gender ?? '',
+        age_years:
+            patient?.age_years !== null && patient?.age_years !== undefined
+                ? String(patient.age_years)
+                : '',
+        date_of_birth: patient?.date_of_birth ?? '',
+        address: patient?.address ?? '',
+        notes: patient?.notes ?? '',
     });
 
     function handleSubmit(event: FormEvent<HTMLFormElement>): void {
         event.preventDefault();
+
+        if (patient) {
+            form.put(PatientController.update.url(patient.id), {
+                preserveScroll: true,
+            });
+
+            return;
+        }
 
         form.post(PatientController.store.url(), {
             preserveScroll: true,
@@ -68,8 +81,12 @@ export default function PatientForm({ genders }: Props) {
         <div className="space-y-6">
             <Heading
                 variant="small"
-                title="Register patient"
-                description="Record the patient's details and assign their laboratory code."
+                title={isEditing ? 'Edit patient' : 'Register patient'}
+                description={
+                    isEditing
+                        ? "Update the patient's details. Their patient code and order history stay the same."
+                        : "Record the patient's details and assign their laboratory code."
+                }
             />
 
             <form onSubmit={handleSubmit} className="space-y-6">
@@ -277,12 +294,18 @@ export default function PatientForm({ genders }: Props) {
                         data-test="save-patient-button"
                     >
                         {form.processing
-                            ? 'Registering...'
-                            : 'Register patient'}
+                            ? isEditing
+                                ? 'Saving...'
+                                : 'Registering...'
+                            : isEditing
+                              ? 'Save changes'
+                              : 'Register patient'}
                     </Button>
 
                     <Button type="button" variant="outline" asChild>
-                        <Link href={index()}>Cancel</Link>
+                        <Link href={isEditing ? show(patient.id) : index()}>
+                            Cancel
+                        </Link>
                     </Button>
                 </div>
             </form>

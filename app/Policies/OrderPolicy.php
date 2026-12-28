@@ -22,6 +22,15 @@ class OrderPolicy
             && $user->hasPermission(Permission::OrdersView);
     }
 
+    /**
+     * Open the order's lab report; whether a report exists yet is the caller's check.
+     */
+    public function viewReport(User $user, Order $order): bool
+    {
+        return $this->withinTenant($user, $order)
+            && $user->hasPermission(Permission::ReportsView);
+    }
+
     public function create(User $user): bool
     {
         return $user->hasPermission(Permission::OrdersCreate);

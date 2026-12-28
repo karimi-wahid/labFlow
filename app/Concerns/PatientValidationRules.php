@@ -3,6 +3,7 @@
 namespace App\Concerns;
 
 use App\Enums\Gender;
+use App\Support\Patients\PatientAge;
 use App\Support\Patients\PhoneNumber;
 use Closure;
 use Illuminate\Contracts\Validation\ValidationRule;
@@ -78,9 +79,9 @@ trait PatientValidationRules
                 return;
             }
 
-            $ageFromDateOfBirth = (int) Carbon::createFromFormat('Y-m-d', $dateOfBirth)
-                ->startOfDay()
-                ->diffInYears(today());
+            $ageFromDateOfBirth = PatientAge::fromDateOfBirth(
+                Carbon::createFromFormat('Y-m-d', $dateOfBirth),
+            );
 
             if ((int) $this->input('age_years') !== $ageFromDateOfBirth) {
                 $validator->errors()->add(

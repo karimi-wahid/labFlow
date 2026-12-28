@@ -36,7 +36,7 @@ class PatientDirectoryPayload
             'phone' => $patient->phone,
             'gender' => $patient->gender,
             'gender_label' => $gender?->label() ?? $patient->gender,
-            'age_years' => $patient->age_years,
+            'age_years' => PatientAge::current($patient),
             'last_visit_at' => is_string($lastVisitAt)
                 ? Carbon::parse($lastVisitAt)->toIso8601String()
                 : null,

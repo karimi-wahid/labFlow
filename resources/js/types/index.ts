@@ -3,6 +3,7 @@ export type * from './catalog';
 export type * from './counters';
 export type * from './flash';
 export type * from './navigation';
+export type * from './order';
 export type * from './patient';
 export type * from './plan';
 export type * from './tenant';

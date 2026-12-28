@@ -37,7 +37,7 @@ class PatientPayload
             'phone' => $patient->phone,
             'gender' => $patient->gender,
             'gender_label' => $gender?->label() ?? $patient->gender,
-            'age_years' => $patient->age_years,
+            'age_years' => PatientAge::current($patient),
             'date_of_birth' => $patient->date_of_birth?->toDateString(),
             'address' => $patient->address,
             'notes' => $patient->notes,

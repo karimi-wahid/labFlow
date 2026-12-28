@@ -3,11 +3,16 @@
 namespace App\Http\Controllers\Patients;
 
 use App\Actions\Patients\CreatePatient;
+use App\Actions\Patients\UpdatePatient;
 use App\Enums\Gender;
+use App\Enums\Permission;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Patients\StorePatientRequest;
+use App\Http\Requests\Patients\UpdatePatientRequest;
+use App\Models\Order;
 use App\Models\Patient;
 use App\Models\User;
+use App\Support\Orders\OrderHistoryPayload;
 use App\Support\Patients\PatientDirectoryPayload;
 use App\Support\Patients\PatientPayload;
 use App\Support\Patients\PhoneNumber;
@@ -21,6 +26,11 @@ use Inertia\Response;
 
 class PatientController extends Controller
 {
+    /**
+     * Most orders the profile's history table shows, newest first.
+     */
+    public const int ORDER_HISTORY_LIMIT = 50;
+
     /**
      * Show the patient directory.
      *
@@ -103,15 +113,69 @@ class PatientController extends Controller
     }
 
     /**
-     * Show the patient profile.
+     * Show the patient profile with demographics and order history.
      */
-    public function show(Patient $patient): Response
+    public function show(Request $request, Patient $patient): Response
     {
         Gate::authorize('view', $patient);
 
+        $user = $request->user();
+        $canViewReports = $user instanceof User
+            && $user->hasPermission(Permission::ReportsView);
+
+        $orders = $patient->orders()
+            ->with('invoice')
+            ->latest()
+            ->orderByDesc('id')
+            ->limit(self::ORDER_HISTORY_LIMIT)
+            ->get()
+            ->map(static fn (Order $order): array => OrderHistoryPayload::from($order, $canViewReports))
+            ->values()
+            ->all();
+
         return Inertia::render('patients/show', [
             'patient' => PatientPayload::from($patient),
+            'orders' => $orders,
+            'orders_total' => $patient->orders()->count(),
+            'can' => [
+                'update' => $user instanceof User && $user->can('update', $patient),
+                'create_order' => $user instanceof User && $user->can('create', Order::class),
+            ],
         ]);
+    }
+
+    /**
+     * Show the form for editing the given patient.
+     */
+    public function edit(Patient $patient): Response
+    {
+        Gate::authorize('update', $patient);
+
+        return Inertia::render('patients/edit', [
+            'patient' => PatientPayload::from($patient),
+            'genders' => $this->genderOptions(),
+        ]);
+    }
+
+    /**
+     * Update the given patient.
+     */
+    public function update(
+        UpdatePatientRequest $request,
+        Patient $patient,
+        UpdatePatient $updatePatient,
+    ): RedirectResponse {
+        $user = $request->user();
+
+        $patient = $updatePatient->handle(
+            $patient,
+            $request->patientAttributes(),
+            $user instanceof User ? $user : null,
+        );
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Patient updated.')]);
+
+        return to_route('patients.show', $patient);
     }
 
     /**
