@@ -32,6 +32,11 @@ class PatientController extends Controller
     public const int ORDER_HISTORY_LIMIT = 50;
 
     /**
+     * Most existing patients the duplicate phone warning lists.
+     */
+    public const int DUPLICATE_PATIENT_LIMIT = 5;
+
+    /**
      * Show the patient directory.
      *
      * A page past the end redirects to the last page, keeping the filters.
@@ -101,9 +106,32 @@ class PatientController extends Controller
         CreatePatient $createPatient,
     ): RedirectResponse {
         $user = $request->user();
+        $attributes = $request->patientAttributes();
+
+        if (! $request->shouldConfirmDuplicate()) {
+            $duplicates = Patient::query()
+                ->withMax('orders as last_visit_at', 'created_at')
+                ->where('phone', $attributes['phone'])
+                ->latest()
+                ->orderByDesc('id')
+                ->limit(self::DUPLICATE_PATIENT_LIMIT)
+                ->get();
+
+            if ($duplicates->isNotEmpty()) {
+                Inertia::flash('duplicate_warning', [
+                    'phone' => $attributes['phone'],
+                    'patients' => $duplicates
+                        ->map(static fn (Patient $patient): array => PatientDirectoryPayload::from($patient))
+                        ->values()
+                        ->all(),
+                ]);
+
+                return to_route('patients.create')->withInput($request->except('confirm_duplicate'));
+            }
+        }
 
         $patient = $createPatient->handle(
-            $request->patientAttributes(),
+            $attributes,
             $user instanceof User ? $user : null,
         );
 

@@ -1,8 +1,10 @@
-import { Link, useForm } from '@inertiajs/react';
+import { Link, useForm, usePage } from '@inertiajs/react';
+import { TriangleAlert } from 'lucide-react';
 import type { FormEvent } from 'react';
 import PatientController from '@/actions/App/Http/Controllers/Patients/PatientController';
 import Heading from '@/components/heading';
 import InputError from '@/components/input-error';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -15,7 +17,7 @@ import {
 } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { index, show } from '@/routes/patients';
-import type { Patient, PatientGenderOption } from '@/types';
+import type { Patient, PatientGenderOption, PatientListItem } from '@/types';
 
 type Props = {
     genders: PatientGenderOption[];
@@ -46,8 +48,25 @@ function ageFromDateOfBirth(dateOfBirth: string): number | null {
     return age >= 0 ? age : null;
 }
 
+function formatDuplicateDetails(patient: PatientListItem): string {
+    const parts: string[] = [patient.patient_code];
+
+    if (patient.age_years !== null) {
+        parts.push(
+            `${patient.age_years} ${patient.age_years === 1 ? 'year' : 'years'}`,
+        );
+    }
+
+    if (patient.gender_label !== null) {
+        parts.push(patient.gender_label);
+    }
+
+    return parts.join(' · ');
+}
+
 export default function PatientForm({ genders, patient }: Props) {
     const isEditing = patient !== undefined;
+    const duplicateWarning = usePage().flash.duplicate_warning;
     const form = useForm({
         full_name: patient?.full_name ?? '',
         phone: patient?.phone ?? '',
@@ -61,9 +80,7 @@ export default function PatientForm({ genders, patient }: Props) {
         notes: patient?.notes ?? '',
     });
 
-    function handleSubmit(event: FormEvent<HTMLFormElement>): void {
-        event.preventDefault();
-
+    function submitPatient(confirmDuplicate = false): void {
         if (patient) {
             form.put(PatientController.update.url(patient.id), {
                 preserveScroll: true,
@@ -72,9 +89,19 @@ export default function PatientForm({ genders, patient }: Props) {
             return;
         }
 
+        form.transform((data) =>
+            confirmDuplicate ? { ...data, confirm_duplicate: true } : data,
+        );
+
         form.post(PatientController.store.url(), {
             preserveScroll: true,
         });
+    }
+
+    function handleSubmit(event: FormEvent<HTMLFormElement>): void {
+        event.preventDefault();
+
+        submitPatient();
     }
 
     return (
@@ -88,6 +115,82 @@ export default function PatientForm({ genders, patient }: Props) {
                         : "Record the patient's details and assign their laboratory code."
                 }
             />
+
+            {!isEditing &&
+                duplicateWarning &&
+                duplicateWarning.patients.length > 0 && (
+                    <Alert className="border-amber-500/60 bg-amber-50 text-amber-950 dark:border-amber-500/40 dark:bg-amber-950/40 dark:text-amber-50 [&>svg]:text-amber-600 dark:[&>svg]:text-amber-400">
+                        <TriangleAlert />
+
+                        <AlertTitle>Possible duplicate patient</AlertTitle>
+
+                        <AlertDescription className="w-full text-amber-900/80 dark:text-amber-100/80">
+                            <div className="w-full space-y-3">
+                                <p>
+                                    Existing patients already use the phone
+                                    number{' '}
+                                    <span className="font-medium text-foreground">
+                                        {duplicateWarning.phone}
+                                    </span>
+                                    . Open one of their profiles, or continue
+                                    registering a new patient.
+                                </p>
+
+                                <ul className="divide-y divide-amber-500/20 rounded-md border border-amber-500/30 bg-background/70">
+                                    {duplicateWarning.patients.map(
+                                        (duplicate) => (
+                                            <li
+                                                key={duplicate.id}
+                                                className="flex flex-wrap items-center justify-between gap-3 px-3 py-2"
+                                            >
+                                                <div className="min-w-0">
+                                                    <p className="font-medium text-foreground">
+                                                        {duplicate.full_name}
+                                                    </p>
+                                                    <p className="text-xs text-muted-foreground">
+                                                        {formatDuplicateDetails(
+                                                            duplicate,
+                                                        )}
+                                                        {duplicate.phone !==
+                                                        null
+                                                            ? ` · ${duplicate.phone}`
+                                                            : ''}
+                                                    </p>
+                                                </div>
+
+                                                <Button
+                                                    variant="outline"
+                                                    size="sm"
+                                                    asChild
+                                                >
+                                                    <Link
+                                                        href={show(
+                                                            duplicate.id,
+                                                        )}
+                                                        data-test="open-duplicate-patient"
+                                                    >
+                                                        Open patient
+                                                    </Link>
+                                                </Button>
+                                            </li>
+                                        ),
+                                    )}
+                                </ul>
+
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    size="sm"
+                                    onClick={() => submitPatient(true)}
+                                    disabled={form.processing}
+                                    data-test="continue-duplicate-registration"
+                                >
+                                    Continue registering new patient
+                                </Button>
+                            </div>
+                        </AlertDescription>
+                    </Alert>
+                )}
 
             <form onSubmit={handleSubmit} className="space-y-6">
                 <div className="grid gap-6 md:grid-cols-2">

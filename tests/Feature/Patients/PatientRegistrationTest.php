@@ -125,7 +125,9 @@ test('patient codes increment within a tenant and start again for another tenant
 
     for ($attempt = 0; $attempt < 2; $attempt++) {
         $this->actingAs($user)
-            ->post(route('patients.store'), patientRegistrationPayload())
+            ->post(route('patients.store'), patientRegistrationPayload([
+                'confirm_duplicate' => $attempt === 1,
+            ]))
             ->assertSessionHasNoErrors();
     }
 
@@ -206,6 +208,7 @@ test('patient registration accepts an age that matches the date of birth around 
             ->post(route('patients.store'), patientRegistrationPayload([
                 'date_of_birth' => $dateOfBirth,
                 'age_years' => $age,
+                'confirm_duplicate' => true,
             ]))
             ->assertSessionHasNoErrors();
     }

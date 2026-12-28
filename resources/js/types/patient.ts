@@ -34,3 +34,8 @@ export type PatientDirectoryFilters = {
     search: string;
     gender: '' | PatientGender;
 };
+
+export type PatientDuplicateWarning = {
+    phone: string;
+    patients: PatientListItem[];
+};

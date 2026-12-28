@@ -30,6 +30,17 @@ class StorePatientRequest extends FormRequest
      */
     public function rules(): array
     {
-        return $this->patientRules();
+        return [
+            ...$this->patientRules(),
+            'confirm_duplicate' => ['sometimes', 'boolean'],
+        ];
+    }
+
+    /**
+     * Whether the user chose to register the patient despite a duplicate phone warning.
+     */
+    public function shouldConfirmDuplicate(): bool
+    {
+        return $this->boolean('confirm_duplicate');
     }
 }
